@@ -72,51 +72,51 @@ textarea.f{width:100%;background:var(--bg2);border:1px solid var(--bd);border-ra
 dialog h3{margin-top:14px}#csys label,#xd label{margin:6px 0}
 </style>
 </head>
-<body>
+<body class="nodata">
 <header>
-  <div class="row">
-    <div class="logo"><b>▶</b> 視聴履歴アーカイブ</div>
-    <input id="q" type="search" placeholder="タイトル・チャンネルで検索" aria-label="検索" disabled>
+  <div class="hd1">
+    <div class="logo"><b>▶</b><span> 視聴履歴アーカイブ</span></div>
+    <div class="sbox"><input id="q" type="search" placeholder="タイトル・チャンネルで検索（/ で移動）" aria-label="検索" disabled><button id="qclr" hidden aria-label="検索語を消す">✕</button></div>
+    <div id="mn"><button id="mnb" class="ib" aria-haspopup="true" aria-expanded="false" aria-label="メニュー">⋯</button>
+      <div id="mnp" hidden>
+        <h5>読み込み</h5>
+        <button class="pri drvgo">Driveから読み込む</button><label class="btn" style="margin:0">JSONファイルを選ぶ<input id="file" type="file" accept=".json,application/json" hidden></label><button id="drvcfg">Drive設定</button>
+        <h5>整理・書き出し</h5>
+        <button id="plbtn">再生リストの読込・管理</button><button id="catbtn">AIカテゴリ分け</button><button id="listbtn">要約一覧</button><button id="xbtn">書き出し</button>
+        <h5>利用状況</h5>
+        <button id="usagebtn" title="利用上限・利用状況">📊 今日0本</button>
+      </div></div>
+  </div>
+  <div class="hd2" id="chips">
     <select id="yr" aria-label="年" disabled><option value="">全期間</option></select>
     <select id="mo" aria-label="月" disabled><option value="">全月</option></select>
+    <select id="plsel" aria-label="再生リスト"></select>
+    <select id="plst" aria-label="視聴状態" hidden><option value="">すべて</option><option value="new">未視聴のみ</option><option value="seen">視聴済みのみ</option></select>
+    <select id="catsys" aria-label="カテゴリ系統"></select><select id="catsel" aria-label="カテゴリで絞り込み" hidden></select>
     <select id="so" aria-label="並び替え" disabled>
       <option value="recent">最近見た順</option><option value="count">よく見た順</option><option value="old">古い順</option><option value="pl">再生リストの並び</option>
     </select>
-    <label class="btn" style="margin:0;color:var(--tx)">JSONを選ぶ<input id="file" type="file" accept=".json,application/json" hidden></label>
-    <button id="reopen" hidden></button>
-    <button class="pri drvgo">Driveから読み込む</button><button id="drvcfg">Drive設定</button>
-    <button id="selbtn" disabled>選択モード</button>
-    <button id="usagebtn" title="利用上限・利用状況">📊 今日0本</button>
-    <button id="listbtn">要約一覧</button>
+    <button id="selbtn" disabled>☑ 選択</button>
   </div>
+  <div class="hd3" id="hd3"><b id="cnt"></b><span id="act"></span><span id="svbtn"></span></div>
+  <div id="ssrow"></div>
   <div id="stats"></div>
-  <div class="row" id="plbar">
-    <select id="plsel" aria-label="再生リスト"></select>
-    <select id="plst" aria-label="視聴状態" hidden><option value="">すべて</option><option value="new">未視聴のみ</option><option value="seen">視聴済みのみ</option></select>
-    <button id="plgo" hidden>表示中を選択して要約へ（上限500）</button>
-    <button id="plbtn">再生リスト読込・管理</button>
-    <select id="catsys" aria-label="カテゴリ系統"></select><select id="catsel" aria-label="カテゴリで絞り込み" hidden></select>
-    <button id="catbtn">AIカテゴリ分け</button><button id="xbtn">書き出し</button>
-    <span id="plinfo" class="note"></span>
-  </div>
+  <div class="row" id="plbar"><button id="plgo" hidden>表示中を選択して要約へ（上限500）</button><span id="plinfo" class="note"></span></div>
 </header>
 
 <div id="drop">
-  <h2>watch-history.json をここにドロップ</h2>
-  <p>Google Takeoutの視聴履歴JSONを読み込みます。<br>ファイルはこのブラウザ内でだけ処理し、外部へは送信しません。</p>
-  <p>右上の「JSONを選ぶ」からでも読み込めます。</p>
-  <p><button class="pri drvgo">Google Driveから読み込む</button></p>
-  <p class="note">初回はフォルダのURLまたはIDを入力します。2回目以降はこのボタン1つでログインから読み込みまで進みます。</p>
+  <h2>視聴履歴を読み込んで、探し始めましょう</h2>
+  <p>ファイルはこのブラウザ内でだけ処理し、外部へは送信しません。</p>
+  <div class="opts"><button id="reopen" hidden></button>
+    <button class="pri drvgo big">Google Driveから読み込む<small>初回だけフォルダのURLを入力。2回目からはワンタップ</small></button>
+    <button class="big" id="dropfile">ファイルを選ぶ<small>Takeoutの watch-history.json</small></button></div>
+  <p class="note">ここにファイルをドラッグ＆ドロップしても読み込めます。</p>
 </div>
-<div id="empty">条件に合う動画がありません。検索語や期間を変えてみてください。</div>
+<div id="empty"><p>条件に合う動画がありません。</p><button id="emptyclr">条件をすべて解除</button> <button id="emptyai">AIに言葉で聞いてみる</button></div>
 <main id="grid" hidden></main>
 <div id="more"></div>
 <button id="morebtn" hidden></button>
-<div id="bar"><div class="row"><b id="bn"></b>
-  <span class="note" style="margin:0">レベル <select id="blv" aria-label="要約レベル"></select></span>
-  <label><input type="checkbox" id="skipdone" checked> このレベルで要約済み<span id="bdone">0</span>本を除く</label>
-  <span class="note" style="margin:0">並行数 <input id="conc" class="f" type="number" min="1" max="5" value="3" style="width:56px;display:inline-block"></span>
-  <button id="selall">絞り込み結果から選択（上限500）</button><button class="pri" id="runb">一括要約を開始</button><button id="clr">選択解除</button></div></div>
+<div id="bar"><div class="row"><b id="bn"></b><button id="selall">絞り込み結果から選択（上限500）</button><button class="pri" id="runb">一括要約を開始</button><button id="clr">選択解除</button></div><details id="barset"><summary>要約の設定（レベル・並行数・要約済みの扱い）</summary><div class="row"><span class="note" style="margin:0">レベル <select id="blv" aria-label="要約レベル"></select></span><label><input type="checkbox" id="skipdone" checked> このレベルで要約済み<span id="bdone">0</span>本を除く</label><span class="note" style="margin:0">並行数 <input id="conc" class="f" type="number" min="1" max="5" value="3" style="width:56px;display:inline-block"></span></div></details></div>
 <dialog id="bd"><div class="row" style="justify-content:space-between"><b>一括要約・要約一覧</b><button id="bclose">閉じる</button></div><div id="bp"></div><div id="bl"></div></dialog>
 
 <dialog id="drv" aria-label="Google Drive">
@@ -264,14 +264,14 @@ function apply(){
   if(window.plUi)plUi(); if(window.catUi)catUi(1);
 }
 function card(v,i){
-  const na=!v.t, title=na?`（タイトル取得不可）${v.id}`:v.t;
-  const p=inPeriod?inPeriod.get(v.id):0;
+  const na=!v.t, title=na?`（タイトル取得不可）${v.id}`:v.t, p=inPeriod?inPeriod.get(v.id):0, c=p||v.n;
+  const sm=window.LV&&LV.some(l=>isDone(v.id,l.k));
   return `<article class="card${sel.has(v.id)?" on":""}" data-i="${i}" tabindex="0">
     <div class="th"><img loading="lazy" decoding="async" alt="" src="https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/hqdefault.jpg" onerror="this.style.visibility='hidden'">
-    <input type="checkbox" class="sel" aria-label="選択"${sel.has(v.id)?" checked":""}>${v.mus?'<span class="mus">Music</span>':""}<span class="badge">${v.n?v.n+"回":"未視聴"}</span></div>
+    <input type="checkbox" class="sel" aria-label="選択"${sel.has(v.id)?" checked":""}><span class="bgs">${sm?'<span class="bsum">要約済</span>':""}${v.n?"":'<span class="bnew">未視聴</span>'}${v.mus?'<span class="mus">Music</span>':""}</span>${c>1?`<span class="badge">${c}回</span>`:""}</div>
     <div class="ti${na?" na":""}" title="${esc(title)}">${esc(title)}</div>
     <a class="ch" data-ch="${esc(v.ch)}">${esc(v.ch||"チャンネル不明")}</a>
-    <div class="mt">${v.n?"最終視聴 "+fmtD(v.last):"視聴履歴なし"}${p&&p!==v.n?`・期間内${p}回`:""}</div>${window.catTag?catTag(v):""}</article>`;
+    <div class="mt">${v.n?fmtD(v.last):"履歴なし"}${p&&p!==v.n?`・期間内${p}回`:""}</div>${window.catTag?catTag(v):""}</article>`;
 }
 function more(){
   if(shown<view.length){
@@ -1190,5 +1190,110 @@ if(LS.get(OK)==="1")setOpen(true);
 })();
 </script>
 
+<style>
+/* ===== v4 UI/UX 見直し ===== */
+:root{--tx2:#b3b3b3}
+select,button,.btn{min-height:36px}.note{font-size:13px}
+header{padding:8px 12px 0}
+.hd1{display:flex;gap:10px;align-items:center}
+.logo span{display:inline}
+.sbox{position:relative;flex:1;max-width:720px}.sbox::before{content:"🔍";position:absolute;left:15px;top:50%;transform:translateY(-50%);font-size:14px;opacity:.7;pointer-events:none}
+#q{width:100%;max-width:none;height:46px;padding:0 44px 0 42px;border-radius:23px;font-size:16px}#q:focus{border-color:var(--ac);outline:0}
+#qclr{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:36px;height:36px;padding:0;border-radius:50%;background:transparent}
+.ib{width:42px;height:42px;padding:0;border-radius:50%;font-size:20px}
+#mn{position:relative}
+#mnp{position:absolute;right:0;top:50px;width:min(320px,92vw);background:var(--bg2);border:1px solid var(--bd);border-radius:14px;padding:6px;z-index:50;box-shadow:0 8px 28px #000a}
+#mnp[hidden]{display:none}
+#mnp h5{margin:10px 12px 2px;font-size:11px;color:var(--tx2);font-weight:500}
+#mnp button,#mnp label.btn{display:block;width:100%;text-align:left;background:transparent;border-radius:8px;padding:12px;margin:0;min-height:44px;color:var(--tx)}
+#mnp button:hover,#mnp label.btn:hover{background:var(--bg3)}#mnp .pri{background:transparent;color:var(--tx);font-weight:400}
+.hd2{display:flex;gap:8px;align-items:center;overflow-x:auto;padding:10px 0 6px;scrollbar-width:none}.hd2::-webkit-scrollbar{display:none}
+.hd2>*{flex:0 0 auto}.hd2 select[hidden]{display:none}
+.hd2:has(#catsel[hidden]) #catsys{display:none}
+.hd2 select,.hd2 button{height:36px;padding:0 14px;border:1px solid var(--bd);background:var(--bg2);border-radius:18px}
+.hd2 select.on,.hd2 button.on{border-color:var(--ac);color:var(--ac);background:#10202c}
+.hd3{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:2px 0 8px;min-height:30px}
+#cnt{font-size:14px;margin-right:4px}#act{display:contents}
+.fc,.chip2{display:inline-flex;align-items:center;gap:4px;background:#10202c;border:1px solid var(--ac);color:var(--tx);border-radius:16px;padding:3px 4px 3px 12px;font-size:13px}
+.fc button,.chip2 button{width:26px;height:26px;min-height:0;padding:0;border-radius:50%;background:transparent;font-size:12px}
+.chip2{border-color:var(--bd);background:var(--bg2);cursor:pointer;padding:3px 4px 3px 12px}
+.chip2.lnk{padding:5px 12px;color:var(--ac);border-color:var(--bd)}
+#ssrow{display:flex;gap:8px;overflow-x:auto;padding:0 0 8px;scrollbar-width:none}#ssrow:empty{display:none}#ssrow>*{flex:0 0 auto}
+#stats{padding:0 0 8px;font-size:12px}#plbar{margin:0}#plbar:not(:has(#plgo:not([hidden]))){display:none}#plbar{padding-bottom:8px}
+body.nodata #chips,body.nodata #hd3,body.nodata #ssrow,body.nodata #stats,body.nodata #plbar{display:none}
+body.nodata #q{opacity:.5}
+#drop{border:0;background:var(--bg2);margin:8vh auto;padding:40px 24px}
+#drop .opts{display:flex;flex-direction:column;gap:12px;margin:22px auto 14px;max-width:380px}
+#drop .big{min-height:64px;border-radius:14px;font-size:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:100%}
+#drop .big small{font-size:12px;font-weight:400;opacity:.8}
+#reopen{border-radius:14px;min-height:48px;border:1px solid var(--ac);background:transparent;color:var(--ac)}#reopen[hidden]{display:none}
+#empty p{margin:0 0 14px;font-size:15px}
+#grid{gap:22px 14px;padding:14px 16px}
+.card{border-radius:12px}
+.bgs{position:absolute;left:6px;top:6px;display:flex;gap:4px;flex-wrap:wrap;max-width:calc(100% - 12px)}
+.bgs .mus{position:static}.bsum,.bnew{border-radius:4px;padding:1px 6px;font-size:11px;font-weight:600}
+.bsum{background:#1f7a3d;color:#fff}.bnew{background:#444;color:#fff}
+body.selmode .bgs{left:34px}.card:hover .sel{display:block}
+.ti{font-size:14px}.ch{font-size:13px}.mt{font-size:12px;margin-top:0}
+#bar{left:0;right:0;bottom:0;border-radius:14px 14px 0 0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -4px 20px #0008}
+#bar .row{gap:8px}#bn{white-space:nowrap}
+#barset{margin-top:6px;font-size:12px;color:var(--tx2)}#barset summary{cursor:pointer;padding:4px 0}
+#aic{bottom:calc(14px + var(--barh,0px) + env(safe-area-inset-bottom))}
+#panel>.row:first-child{position:sticky;top:-16px;background:var(--bg2);padding:8px 0;z-index:3}
+#panel>.row:first-child button{min-height:40px}
+@media(pointer:coarse){select,button,.btn{min-height:42px}.hd2 select,.hd2 button{height:42px}}
+@media(max-width:700px){.logo span{display:none}.logo{font-size:20px}html,body{font-size:15px}
+ #grid{grid-template-columns:repeat(2,1fr);gap:16px 10px;padding:10px}.ti{font-size:13px}#stats{display:none}
+ #mnp{position:fixed;left:8px;right:8px;top:62px;width:auto}#bar .row button{flex:1 1 auto}}
+</style>
+<script>
+"use strict";
+/* v4 UI：メニュー／チップ／適用中の条件／保存した検索 */
+(()=>{
+const SK="yta_ss",CK=[["#yr",v=>v+"年"],["#mo",v=>+v+"月"],["#plsel",(v,e)=>e.selectedOptions[0].text],["#plst",(v,e)=>e.selectedOptions[0].text],["#catsel",(v,e)=>e.selectedOptions[0].text]];
+let ss=[];try{ss=JSON.parse(LS.get(SK)||"[]")}catch(e){}if(!Array.isArray(ss))ss=[];
+const on=e=>!e.hidden&&!e.disabled&&e.value!=="";
+const mnb=$("#mnb"),mnp=$("#mnp"),closeM=()=>{mnp.hidden=true;mnb.setAttribute("aria-expanded","false")};
+mnb.onclick=e=>{e.stopPropagation();mnp.hidden=!mnp.hidden;mnb.setAttribute("aria-expanded",String(!mnp.hidden))};
+mnp.addEventListener("click",e=>{if(e.target.closest("button,label"))setTimeout(closeM,0)});
+document.addEventListener("click",e=>{if(!e.target.closest("#mn"))closeM()});
+addEventListener("keydown",e=>{if(e.key==="Escape")closeM();if(e.key==="/"&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&!$("#q").disabled){e.preventDefault();$("#q").focus()}});
+const fire=e=>e.dispatchEvent(new Event("change",{bubbles:true}));
+const snap=()=>({q:$("#q").value.trim(),yr:$("#yr").value,mo:$("#mo").value,so:$("#so").value});
+const anyF=()=>!!$("#q").value.trim()||CK.some(([s])=>on($(s)));
+function clearAll(){$("#q").value="";CK.forEach(([s])=>{const e=$(s);if(on(e))e.value=""});apply();CK.forEach(([s])=>{const e=$(s);if(e.id==="plsel"||e.id==="catsel")fire(e)})}
+function refresh(){
+  const t=$("#stats").textContent,m=t.match(/表示\s*([\d,]+)本/);$("#cnt").textContent=m?m[1]+"本":"";
+  $("#qclr").hidden=!$("#q").value;
+  document.querySelectorAll(".hd2 select").forEach(e=>e.classList.toggle("on",on(e)&&e.id!=="catsys"));
+  $("#selbtn").classList.toggle("on",document.body.classList.contains("selmode"));
+  let h="";const q=$("#q").value.trim();
+  if(q)h+=`<span class="fc">「${esc(q)}」<button data-c="q" aria-label="解除">✕</button></span>`;
+  CK.forEach(([s,f])=>{const e=$(s);if(on(e))h+=`<span class="fc">${esc(f(e.value,e))}<button data-c="${s}" aria-label="解除">✕</button></span>`});
+  if(anyF())h+=`<span class="chip2 lnk" data-c="all" role="button" tabindex="0">すべて解除</span>`;
+  $("#act").innerHTML=h;
+  $("#svbtn").innerHTML=anyF()?`<span class="chip2 lnk" data-sv="1" role="button" tabindex="0">☆ この条件を保存</span>`:"";
+  $("#ssrow").innerHTML=ss.map((x,i)=>`<span class="chip2" data-ss="${i}" role="button" tabindex="0">★ ${esc(x.n)}<button data-sd="${i}" aria-label="削除">✕</button></span>`).join("");
+}
+$("#hd3").addEventListener("click",e=>{const c=e.target.closest("[data-c]");if(c){const k=c.dataset.c;if(k==="all")clearAll();else if(k==="q"){$("#q").value="";apply()}else{const el=$(k);el.value="";fire(el)}return}
+  if(e.target.closest("[data-sv]")){const x=snap(),d=[x.q,x.yr&&x.yr+"年",x.mo&&+x.mo+"月"].filter(Boolean).join(" ")||"保存した検索",n=prompt("保存する名前",d);if(n&&n.trim()){ss.push(Object.assign(x,{n:n.trim().slice(0,30)}));ss=ss.slice(-12);LS.set(SK,JSON.stringify(ss))||alert("保存できませんでした（保存容量の上限）");refresh()}}});
+$("#ssrow").addEventListener("click",e=>{const d=e.target.closest("[data-sd]");if(d){if(confirm("この保存した検索を削除しますか？")){ss.splice(+d.dataset.sd,1);LS.set(SK,JSON.stringify(ss));refresh()}return}
+  const c=e.target.closest("[data-ss]");if(!c)return;const x=ss[+c.dataset.ss];if(!x)return;
+  const set=(s,v)=>{const el=$(s);if([...el.options].some(o=>o.value===v))el.value=v};
+  $("#q").value=x.q||"";set("#yr",x.yr||"");set("#mo",x.mo||"");set("#so",x.so||"recent");apply()});
+$("#qclr").onclick=()=>{$("#q").value="";apply();$("#q").focus()};
+new MutationObserver(refresh).observe($("#stats"),{childList:true,characterData:true,subtree:true});
+["input","change"].forEach(t=>$("#chips").addEventListener(t,()=>setTimeout(refresh,250)));
+$("#selbtn").addEventListener("click",()=>setTimeout(refresh,0));
+$("#dropfile").onclick=()=>$("#file").click();
+$("#emptyclr").onclick=clearAll;
+$("#emptyai").onclick=()=>{if(!document.body.classList.contains("aiopen"))$("#aic").click();const q=$("#q").value.trim();$("#ait").value=q?`「${q}」に近い動画を探して`:"";$("#ait").focus()};
+const nd=()=>document.body.classList.toggle("nodata",!$("#drop").hidden);
+new MutationObserver(nd).observe($("#drop"),{attributes:true,attributeFilter:["hidden"]});nd();
+const bh=()=>document.documentElement.style.setProperty("--barh",($("#bar").classList.contains("on")?$("#bar").offsetHeight:0)+"px");
+new MutationObserver(bh).observe($("#bar"),{attributes:true});new ResizeObserver(bh).observe($("#bar"));
+refresh();
+})();
+</script>
 </body>
 </html>
