@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>YouTube視聴履歴アーカイブ</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https://i.ytimg.com data: blob:; connect-src https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'">
-<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://accounts.google.com; style-src 'unsafe-inline' https://accounts.google.com; img-src https://i.ytimg.com data: blob:; connect-src https://generativelanguage.googleapis.com https://www.googleapis.com https://accounts.google.com; frame-src https://accounts.google.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <style>
 :root{--bg:#0f0f0f;--bg2:#1a1a1a;--bg3:#272727;--tx:#f1f1f1;--tx2:#aaa;--ac:#3ea6ff;--red:#f03;--bd:#303030}
 *{box-sizing:border-box}
@@ -62,6 +62,9 @@ body.selmode .sel{display:block}body.selmode .mus{left:34px}
 #bar label{display:inline;margin:0;color:var(--tx)}
 dialog{background:var(--bg2);color:var(--tx);border:1px solid var(--bd);border-radius:14px;width:min(760px,94vw);max-height:86vh;padding:16px}dialog::backdrop{background:rgba(0,0,0,.6)}
 #bp{margin:10px 0;line-height:1.7}#bp progress{width:100%}#bl details{margin:6px 0}
+.chip{padding:6px 12px}.chip.on{background:var(--ac);color:#0a0a0a;font-weight:600}
+#sum h4{margin:16px 0 4px;font-size:14.5px}
+#drv h3{margin-top:16px}#dfiles label{display:block;margin:6px 0;color:var(--tx);font-size:13px}
 @media(max-width:600px){#grid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){#panel{transition:none}}
 </style>
@@ -78,6 +81,7 @@ dialog{background:var(--bg2);color:var(--tx);border:1px solid var(--bd);border-r
     </select>
     <label class="btn" style="margin:0;color:var(--tx)">JSONを選ぶ<input id="file" type="file" accept=".json,application/json" hidden></label>
     <button id="reopen" hidden></button>
+    <button class="pri drvgo">Driveから読み込む</button><button id="drvcfg">Drive設定</button>
     <button id="selbtn" disabled>選択モード</button>
     <button id="listbtn">要約一覧</button>
   </div>
@@ -88,16 +92,38 @@ dialog{background:var(--bg2);color:var(--tx);border:1px solid var(--bd);border-r
   <h2>watch-history.json をここにドロップ</h2>
   <p>Google Takeoutの視聴履歴JSONを読み込みます。<br>ファイルはこのブラウザ内でだけ処理し、外部へは送信しません。</p>
   <p>右上の「JSONを選ぶ」からでも読み込めます。</p>
+  <p><button class="pri drvgo">Google Driveから読み込む</button></p>
+  <p class="note">初回はフォルダのURLまたはIDを入力します。2回目以降はこのボタン1つでログインから読み込みまで進みます。</p>
 </div>
 <div id="empty">条件に合う動画がありません。検索語や期間を変えてみてください。</div>
 <main id="grid" hidden></main>
 <div id="more"></div>
 <button id="morebtn" hidden></button>
 <div id="bar"><div class="row"><b id="bn"></b>
-  <label><input type="checkbox" id="skipdone" checked> 要約済み<span id="bdone">0</span>本を除く</label>
+  <span class="note" style="margin:0">レベル <select id="blv" aria-label="要約レベル"></select></span>
+  <label><input type="checkbox" id="skipdone" checked> このレベルで要約済み<span id="bdone">0</span>本を除く</label>
   <span class="note" style="margin:0">並行数 <input id="conc" class="f" type="number" min="1" max="5" value="3" style="width:56px;display:inline-block"></span>
   <button id="selall">絞り込み結果から選択（上限500）</button><button class="pri" id="runb">一括要約を開始</button><button id="clr">選択解除</button></div></div>
 <dialog id="bd"><div class="row" style="justify-content:space-between"><b>一括要約・要約一覧</b><button id="bclose">閉じる</button></div><div id="bp"></div><div id="bl"></div></dialog>
+
+<dialog id="drv" aria-label="Google Drive">
+  <div class="row" style="justify-content:space-between"><b>Google Driveから読み込む</b><button id="dclose">閉じる</button></div>
+  <label for="fid">フォルダのURLまたはID（このブラウザのlocalStorageにだけ保存）</label>
+  <div class="row"><input class="f" id="fid" style="flex:1;min-width:200px" placeholder="https://drive.google.com/drive/folders/…" autocomplete="off"><button id="fsave">保存</button><button id="fdel">削除</button></div>
+  <div class="note" id="fnote"></div>
+  <div class="row" style="margin-top:12px"><button class="pri" id="dgo">ログインして読み込む</button><button id="dpick">一覧から選ぶ</button></div>
+  <div id="dst" role="status" aria-live="polite"></div><div id="dfiles"></div>
+  <details><summary>うまくいかないとき・注意</summary>
+    <ul class="note" style="line-height:1.7;padding-left:20px">
+      <li>初回は「Googleはこのアプリを確認していません」と出ます。自分用に作ったアプリなので、「詳細」→「（アプリ名）に移動（安全ではないページ）」→「許可」で進めます。</li>
+      <li>「アクセスをブロック」と出るときは、テストユーザーに登録したGoogleアカウントでログインしているか確認してください。</li>
+      <li>ログインの有効期限は約1時間です。読み込み後はDriveを使わないので、閲覧と要約はそのまま続けられます。もう一度読み込むときだけ再ログインします。</li>
+      <li>テスト中のアプリは、同意が約7日で失効して同意画面が再び出ることがあります。</li>
+      <li>ログイン画面が出ないときは、ブラウザのポップアップを許可してください。</li>
+      <li>ログインしたアカウントがそのフォルダを見られる（自分のもの、または共有済み）必要があります。</li>
+      <li>file:// で直接開いた場合や、登録外のURL（別ポート等）ではログインできません。</li>
+    </ul></details>
+</dialog>
 
 <div id="shade"></div>
 <aside id="panel" aria-label="動画の詳細"></aside>
@@ -149,9 +175,9 @@ async function load(file){
   $("#mo").innerHTML='<option value="">全月</option>'+Array.from({length:12},(_,i)=>`<option value="${pad(i+1)}">${i+1}月</option>`).join("");
   ["#q","#yr","#mo","#so","#selbtn"].forEach(s=>$(s).disabled=false);
   $("#drop").hidden=true; $("#grid").hidden=false;
-  apply();
+  apply(); return true;
 }
-function fail(msg){$("#stats").innerHTML='<span style="color:#ff8a8a">'+esc(msg)+'</span>'}
+function fail(msg){$("#stats").innerHTML='<span style="color:#ff8a8a">'+esc(msg)+'</span>';return false}
 
 /* ---------- 絞り込み・描画 ---------- */
 let inPeriod=null;
@@ -233,27 +259,40 @@ function openPanel(v){
   <h3>月ごとの視聴回数（最大 ${max}回/月）</h3>
   <div id="bars">${bars}</div><div class="axis"><span>${series[0][0]}</span><span>${series[series.length-1][0]}</span></div>
   <h3>AI要約</h3>
-  <button class="pri" id="go">要約する</button>
+  <div id="lvs" class="row" role="group" aria-label="要約レベル"></div><div class="note" id="lvd"></div>
+  <div style="margin-top:10px"><button class="pri" id="go">このレベルで要約する</button></div>
   <details id="cfg"><summary>Gemini設定</summary>
     <label for="key">APIキー（このブラウザのlocalStorageにだけ保存）</label><input class="f" id="key" type="password" autocomplete="off" value="${esc(LS.get("yta_key")||"")}">
     <label for="mdl">モデル名</label><input class="f" id="mdl" value="${esc(LS.get("yta_model")||"gemini-3.5-flash-lite")}">
   </details>
   <div id="sum"></div><div id="hist"></div>`;
-  $("#x").onclick=closePanel; $("#go").onclick=()=>summarize(v,true);
+  $("#x").onclick=closePanel; $("#go").onclick=()=>summarize(v,curLv);
   $("#key").onchange=e=>LS.set("yta_key",e.target.value.trim()); $("#mdl").onchange=e=>LS.set("yta_model",e.target.value.trim());
-  const c=cached(v.id); if(c) showSum(v,c,true); drawHist(v);
+  let l0=LK[LS.get("yta_lv")]?LS.get("yta_lv"):"std";
+  if(!cached(v.id,l0)){const f=LV.find(l=>cached(v.id,l.k));if(f)l0=f.k}
+  setLv(v,l0,1); drawHist(v);
   $("#panel").classList.add("open"); $("#shade").classList.add("on"); $("#panel").scrollTop=0;
 }
 function closePanel(){$("#panel").classList.remove("open");$("#shade").classList.remove("on");cur=null}
 
 /* ---------- 要約 ---------- */
-const PROMPT="この動画を日本語で要約してください。出力は次の形式だけにしてください。\n1行目：動画の全体像を1文で。\n続けて、要点を3〜5個の箇条書きで。各項目の先頭に、該当する場面の [mm:ss] 形式のタイムスタンプを付けてください。\n前置きや見出しは不要です。動画の内容を確認できない場合は、その旨だけを伝えてください。";
-function cached(id){try{return JSON.parse(LS.get("yta_sum_"+id))}catch(e){return null}}
+const CM="\n前置きや挨拶は不要です。動画の内容を確認できない場合は、その旨だけを伝えてください。";
+const LV=[
+{k:"brief",n:"ざっくり",d:"1〜2文で何の動画かだけ",p:"この動画が何についての動画かを、日本語で1〜2文だけで答えてください。箇条書き・見出し・タイムスタンプは使わないでください。"+CM},
+{k:"std",n:"標準",d:"全体像＋要点3〜5個＋タイムスタンプ",p:"この動画を日本語で要約してください。出力は次の形式だけにしてください。\n1行目：動画の全体像を1文で。\n続けて、要点を3〜5個の箇条書きで。各項目の先頭に、該当する場面の [mm:ss] 形式のタイムスタンプを付けてください。\n前置きや見出しは不要です。動画の内容を確認できない場合は、その旨だけを伝えてください。"},
+{k:"detail",n:"詳しく",d:"章立てで流れを追い、重要な発言・数字・固有名詞も拾う",p:"この動画を日本語で詳しく要約してください。形式：\n最初に、動画の全体像を2〜3文で。\n続けて、動画の流れに沿って章に分け、各章を「## [mm:ss] 章タイトル」の見出しで始め、その下に内容を箇条書きで書いてください。\n重要な発言（要旨を言い換えて）、数字・日付・金額、人名・製品名・地名・作品名などの固有名詞は省かずに拾ってください。\n最後に「## まとめ」として、結論や持ち帰りを3〜5個の箇条書きで。\n長さの目安：日本語で全体1,500〜3,000字、章は動画の長さに応じて4〜10個。"+CM},
+{k:"full",n:"徹底",d:"長尺でも内容をほぼ再構成できる詳しさ（見出し付き・タイムスタンプ多め）",p:"この動画を日本語で徹底的に要約してください。動画を見ていない人が、内容をほぼ再構成できる詳しさにします。形式：\n最初に、動画の全体像・話者や登場人物・扱うテーマを3〜5文で。\n続けて、動画を時系列で章に分け、各章を「## [mm:ss] 章タイトル」の見出しで始め、その下に箇条書きで内容を書きます。各項目の先頭に [mm:ss] を付け、1章に5〜10項目、動画全体でできるだけ多くのタイムスタンプを付けてください。\n発言の主張・理由・根拠、数字・日付・金額、固有名詞、定義、手順、具体例、質疑応答、結論は省かずに拾ってください。\n最後に「## まとめ」（要点を5〜8個）と「## 補足」（未解決の点や、動画内で触れられた参考情報）を付けてください。\n長さの目安：日本語で全体6,000〜10,000字以内。動画が長い場合は、1項目を簡潔な文にして密度を保ち、途中で打ち切られないよう、最後のまとめまで必ず書き切ってください。"+CM}
+];
+const LK=Object.fromEntries(LV.map(l=>[l.k,l])), lvOf=o=>LK[o&&o.lv]?o.lv:"std", lvn=k=>LK[LK[k]?k:"std"].n;
+const sKey=(id,lv)=>"yta_sum_"+id+(lv&&lv!=="std"?":"+lv:"");
+const cached=(id,lv="std")=>{try{return JSON.parse(LS.get(sKey(id,lv)))}catch(e){return null}};
+let curLv="std"; const busy=new Set();
 function render(text,id){
   let h=esc(text).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>"), out="", inList=false;
   for(const line of h.split("\n")){
-    const li=line.match(/^\s*(?:[-*•]|\d+\.)\s+(.*)/);
-    if(li){if(!inList){out+="<ul>";inList=true}out+="<li>"+li[1]+"</li>"}
+    const hd=line.match(/^\s*#{2,4}\s+(.*)/), li=line.match(/^\s*(?:[-*•]|\d+\.)\s+(.*)/);
+    if(hd){if(inList){out+="</ul>";inList=false}out+="<h4>"+hd[1]+"</h4>"}
+    else if(li){if(!inList){out+="<ul>";inList=true}out+="<li>"+li[1]+"</li>"}
     else{if(inList){out+="</ul>";inList=false}if(line.trim())out+="<p>"+line+"</p>"}
   }
   if(inList)out+="</ul>";
@@ -261,60 +300,81 @@ function render(text,id){
     const sec=c!==undefined?(+a*3600+ +b*60+ +c):(+a*60+ +b);
     return `<a href="https://www.youtube.com/watch?v=${encodeURIComponent(id)}&t=${sec}s" target="_blank" rel="noopener">${s}</a>`});
 }
-function showSum(v,c,fromCache){
-  if(cur!==v) return;
-  $("#sum").innerHTML=render(c.text,v.id)+`<div class="note">${fromCache?"保存済みの要約を表示（APIは使っていません）":"要約を保存しました"}・モデル: ${esc(c.model)}${c.ms?`・所要${(c.ms/1000).toFixed(1)}秒`:""}・${new Date(c.at).toLocaleString("ja-JP")}</div>`;
-  $("#go").textContent="再要約する";
+function chips(v){
+  const w=$("#lvs"); if(!w||cur!==v) return;
+  w.innerHTML=LV.map(l=>`<button class="chip${l.k===curLv?" on":""}" data-lv="${l.k}" aria-pressed="${l.k===curLv}">${l.n}${cached(v.id,l.k)?" ✓":""}</button>`).join("");
+  w.querySelectorAll("button").forEach(b=>b.onclick=()=>setLv(v,b.dataset.lv));
+  $("#lvd").textContent=LK[curLv].d+"（✓は要約済み）";
 }
-function showErr(v,msg){if(cur===v){$("#sum").innerHTML='<div class="err">'+msg+'</div>';$("#go").disabled=false}}
-async function summarize(v){
+function setLv(v,lv,keep){
+  if(cur!==v) return; curLv=lv; if(!keep)LS.set("yta_lv",lv); chips(v);
+  const c=cached(v.id,lv), b=busy.has(v.id+"|"+lv);
+  $("#go").disabled=b; $("#go").textContent=c?"このレベルで再要約する":"このレベルで要約する";
+  $("#sum").innerHTML=(c||b)?"":'<div class="note">このレベルの要約はまだありません。上のボタンで要約できます（他のレベルの要約は残ります）。</div>';
+  if(c) showSum(v,c,true);
+}
+function showSum(v,c,fromCache){
+  if(cur!==v) return; const lv=lvOf(c); chips(v); if(lv!==curLv) return;
+  const nx=LV[LV.findIndex(l=>l.k===lv)+1];
+  $("#sum").innerHTML=render(c.text,v.id)+`<div class="note">${fromCache?"保存済みの要約を表示（APIは使っていません）":"要約を保存しました"}・レベル: ${esc(lvn(lv))}・モデル: ${esc(c.model)}${c.ms?`・所要${(c.ms/1000).toFixed(1)}秒`:""}・${new Date(c.at).toLocaleString("ja-JP")}</div>`
+    +(c.unsaved?'<div class="err" style="margin-top:6px">ブラウザの保存容量が上限のため保存できませんでした。「要約一覧」からJSONで保存し、不要な要約を整理してください。</div>':"")
+    +(nx?`<button id="nx" style="margin-top:8px">「${nx.n}」で要約し直す</button>`:"");
+  $("#go").textContent="このレベルで再要約する";
+  if(nx)$("#nx").onclick=()=>{setLv(v,nx.k);summarize(v,nx.k)};
+}
+function showErr(v,lv,msg){if(cur===v&&lv===curLv){$("#sum").innerHTML='<div class="err">'+msg+'</div>';$("#go").disabled=false}}
+async function summarize(v,lv=curLv){
   const key=($("#key").value||"").trim(), model=($("#mdl").value||"").trim()||"gemini-3.5-flash-lite";
   LS.set("yta_key",key); LS.set("yta_model",model);
-  if(!key){$("#cfg").open=true;return showErr(v,"Gemini APIキーを入力してください。Google AI Studioで取得できます。キーはこのブラウザにだけ保存されます。")}
-  $("#go").disabled=true; const t0=Date.now();
-  const paint=()=>{if(cur===v)$("#sum").innerHTML=`<div class="note">処理中… ${Math.floor((Date.now()-t0)/1000)}秒（長い動画は1分以上かかることがあります）</div>`};
+  if(!key){$("#cfg").open=true;return showErr(v,lv,"Gemini APIキーを入力してください。Google AI Studioで取得できます。キーはこのブラウザにだけ保存されます。")}
+  const bk=v.id+"|"+lv; if(busy.has(bk)) return; busy.add(bk);
+  if(cur===v&&lv===curLv)$("#go").disabled=true; const t0=Date.now();
+  const paint=()=>{if(cur===v&&lv===curLv)$("#sum").innerHTML=`<div class="note">「${esc(lvn(lv))}」で処理中… ${Math.floor((Date.now()-t0)/1000)}秒（${lv==="detail"||lv==="full"?"詳しいレベルや長い動画では数分かかることがあります":"長い動画は1分以上かかることがあります"}）</div>`};
   paint(); const tm=setInterval(paint,1000);
   try{
-    const text=await fetchSum(v.id,key,model,new AbortController().signal);
-    const ms=Date.now()-t0, c={text,model,at:Date.now(),ms};
-    LS.set("yta_sum_"+v.id,JSON.stringify(c)); logAdd({id:v.id,ok:1,ms,model,at:c.at,n:1,src:"single"});
+    const text=await fetchSum(v.id,key,model,new AbortController().signal,lv);
+    const ms=Date.now()-t0, c={text,model,at:Date.now(),ms,lv};
+    if(!LS.set(sKey(v.id,lv),JSON.stringify(c))) c.unsaved=1;
+    logAdd({id:v.id,ok:1,ms,model,at:c.at,n:1,src:"single",lv});
     clearInterval(tm); showSum(v,c,false);
   }catch(x){
     const ms=Date.now()-t0; clearInterval(tm);
-    logAdd({id:v.id,ok:0,ms,model,st:x.st||0,msg:reason(x),at:Date.now(),n:1,src:"single"});
-    showErr(v,`<b>${x.st||"通信"}</b> ${esc(reason(x))}（${(ms/1000).toFixed(1)}秒）<div style="margin-top:6px">${esc(hint(x.st,v.id))}</div><div class="note">${esc(x.message)}</div><button id="rt1" style="margin-top:8px">再試行</button>`);
-    if(cur===v&&$("#rt1")) $("#rt1").onclick=()=>summarize(v);
-  }finally{clearInterval(tm);if(cur===v)$("#go").disabled=false;drawHist(v)}
+    logAdd({id:v.id,ok:0,ms,model,st:x.st||0,msg:reason(x),at:Date.now(),n:1,src:"single",lv});
+    showErr(v,lv,`<b>${x.st||"通信"}</b> ${esc(reason(x))}（${(ms/1000).toFixed(1)}秒）<div style="margin-top:6px">${esc(hint(x.st,v.id))}</div><div class="note">${esc(x.message)}</div><button id="rt1" style="margin-top:8px">再試行</button>`);
+    if(cur===v&&lv===curLv&&$("#rt1")) $("#rt1").onclick=()=>summarize(v,lv);
+  }finally{clearInterval(tm);busy.delete(bk);if(cur===v&&lv===curLv)$("#go").disabled=false;chips(v);drawHist(v)}
 }
 
 /* ---------- 選択・一括要約 ---------- */
 let byId=new Map(), sel=new Set(), job=null;
-const isDone=id=>LS.get("yta_sum_"+id)!==null;
+const isDone=(id,lv="std")=>LS.get(sKey(id,lv))!==null, blv=()=>LK[$("#blv").value]?$("#blv").value:"std";
 function sync(){document.querySelectorAll("#grid .card").forEach(c=>{const on=sel.has(view[+c.dataset.i].id);c.classList.toggle("on",on);c.querySelector(".sel").checked=on})}
-function upd(){$("#bar").classList.toggle("on",sel.size>0);$("#bn").textContent=sel.size+"本選択中";$("#bdone").textContent=[...sel].filter(isDone).length}
+function upd(){$("#bar").classList.toggle("on",sel.size>0);$("#bn").textContent=sel.size+"本選択中";$("#bdone").textContent=[...sel].filter(id=>isDone(id,blv())).length}
 function toggle(v){sel.has(v.id)?sel.delete(v.id):sel.add(v.id);sync();upd()}
 $("#selbtn").onclick=()=>{const on=document.body.classList.toggle("selmode");$("#selbtn").textContent=on?"選択モード終了":"選択モード"};
 $("#selall").onclick=()=>{document.body.classList.add("selmode");view.slice(0,500).forEach(v=>sel.add(v.id));if(view.length>500)alert("上限500本のため、並び順の先頭500本を選択しました。");sync();upd()};
 $("#clr").onclick=()=>{sel.clear();sync();upd()};
 $("#conc").value=LS.get("yta_conc")||3;
+$("#blv").innerHTML=LV.map(l=>`<option value="${l.k}">${l.n}</option>`).join(""); $("#blv").value=LK[LS.get("yta_blv")]?LS.get("yta_blv"):"std";
+$("#blv").onchange=()=>{LS.set("yta_blv",blv());upd()};
 const sleep=(ms,sig)=>new Promise(r=>{const t=setTimeout(r,ms);sig.addEventListener("abort",()=>{clearTimeout(t);r()},{once:true})});
-async function fetchSum(id,key,model,signal){
+async function fetchSum(id,key,model,signal,lv){
   let res,data;
   try{res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:"POST",signal,headers:{"Content-Type":"application/json","x-goog-api-key":key},
-    body:JSON.stringify({contents:[{parts:[{file_data:{file_uri:"https://www.youtube.com/watch?v="+id,mime_type:"video/*"}},{text:PROMPT}]}]})});
+    body:JSON.stringify({contents:[{parts:[{file_data:{file_uri:"https://www.youtube.com/watch?v="+id,mime_type:"video/*"}},{text:LK[LK[lv]?lv:"std"].p}]}]})});
     data=await res.json().catch(()=>({}))}
   catch(e){if(e.name==="AbortError")throw e;const x=new Error("通信に失敗しました");x.st=0;throw x}
   if(!res.ok){const e=data.error||{},x=new Error(e.message||"エラー");x.st=res.status;const ri=(e.details||[]).find(d=>d.retryDelay);x.retry=ri?parseFloat(ri.retryDelay):0;throw x}
   if(data.promptFeedback&&data.promptFeedback.blockReason){const x=new Error("安全性ブロック: "+data.promptFeedback.blockReason);x.st=-1;throw x}
   const c=data.candidates&&data.candidates[0],t=c&&c.content&&c.content.parts?c.content.parts.map(p=>p.text||"").join("").trim():"";
   if(!t){const x=new Error("要約テキストが空でした"+(c&&c.finishReason?"（"+c.finishReason+"）":""));x.st=-1;throw x}
-  return t;
+  return t+(c.finishReason==="MAX_TOKENS"?"\n\n（※出力の上限に達したため、ここで途切れています。別のレベルで要約し直してください）":"");
 }
 const reason=x=>x.st===429?"429 無料枠の上限":x.st===400?"400 リクエスト拒否（非公開・限定公開・長すぎる動画、またはキー無効）":x.st===403?"403 アクセス拒否（動画側の制限、またはキーの権限）":x.st===404?"404 モデル名が不明":x.st>=500?x.st+" Google側の内部エラー":x.message;
 const ttl=id=>(byId.get(id)||{}).t||id;
 const logs=()=>{try{return JSON.parse(LS.get("yta_log")||"[]")}catch(e){return[]}};
 function logAdd(e){if(e.msg)e.msg=String(e.msg).slice(0,200);const a=logs();a.push(e);LS.set("yta_log",JSON.stringify(a.slice(-500)))}
-const rowHtml=(e,t)=>`<div class="note" style="${e.ok?"":"color:#ff9a9a"}">${e.ok?"✓ 成功":"✗ 失敗 "+(e.st||"通信")}・${(e.ms/1000).toFixed(1)}秒・${esc(e.model||"")}・${new Date(e.at).toLocaleString("ja-JP")}${e.n>1?`・試行${e.n}回`:""}${e.msg?"・"+esc(e.msg):""}${t?"・"+esc(ttl(e.id)):""}</div>`;
+const rowHtml=(e,t)=>`<div class="note" style="${e.ok?"":"color:#ff9a9a"}">${e.ok?"✓ 成功":"✗ 失敗 "+(e.st||"通信")}・${(e.ms/1000).toFixed(1)}秒・${esc(lvn(e.lv))}・${esc(e.model||"")}・${new Date(e.at).toLocaleString("ja-JP")}${e.n>1?`・試行${e.n}回`:""}${e.msg?"・"+esc(e.msg):""}${t?"・"+esc(ttl(e.id)):""}</div>`;
 function drawHist(v){
   if(cur!==v||!$("#hist")) return;
   const es=logs().filter(e=>e.id===v.id).slice(-5).reverse();
@@ -333,63 +393,67 @@ function hint(st,id){
   if(v.mus)o.push("YouTube Music由来の動画は、権利・地域の制限で失敗しやすい傾向があります。");
   return o.join(" ");
 }
-function failedIds(){const m=new Map();logs().forEach(e=>m.set(e.id,e));return[...m.values()].filter(e=>!e.ok&&!isDone(e.id))}
+const fk=e=>e.id+"|"+lvOf(e);
+function failedIds(){const m=new Map();logs().forEach(e=>m.set(fk(e),e));return[...m.values()].filter(e=>!e.ok&&!isDone(e.id,lvOf(e)))}
 function failHtml(){
   const f=failedIds(),L=logs(),c={};
   L.forEach(e=>{const k=e.ok?"成功":(e.st||"通信");c[k]=(c[k]||0)+1});
   return `<h3>処理ログ（直近${L.length}件）${L.length?"："+Object.entries(c).map(([k,n])=>k+"×"+n).join(" / "):""}</h3>`
    +(f.length?`<div class="row"><b>失敗中 ${f.length}本</b><button class="pri" id="rtall">失敗分をすべて再試行</button></div>`
-     +f.slice(0,100).map(e=>`<details><summary>${esc(ttl(e.id))} <span class="note">${e.st||"通信"}・${new Date(e.at).toLocaleString("ja-JP")}</span></summary><div class="note">${esc(e.msg||"")}</div><div class="note">${esc(hint(e.st,e.id))}</div><button data-rt="${e.id}">この動画を再試行</button></details>`).join(""):"")
+     +f.slice(0,100).map(e=>`<details><summary>${esc(ttl(e.id))} <span class="note">${esc(lvn(e.lv))}・${e.st||"通信"}・${new Date(e.at).toLocaleString("ja-JP")}</span></summary><div class="note">${esc(e.msg||"")}</div><div class="note">${esc(hint(e.st,e.id))}</div><button data-rt="${esc(fk(e))}">この動画を再試行</button></details>`).join(""):"")
    +(L.length?`<details><summary>処理履歴を見る（新しい順・最大100件）</summary>${L.slice(-100).reverse().map(e=>rowHtml(e,1)).join("")}</details><button id="exl">ログをJSONで保存</button>`:"");
 }
 function bindFail(){
-  const r=$("#rtall"); if(r) r.onclick=()=>runBatch({ids:failedIds().map(e=>e.id)});
-  document.querySelectorAll("[data-rt]").forEach(b=>b.onclick=()=>runBatch({ids:[b.dataset.rt],noConfirm:1}));
-  const x=$("#exl"); if(x) x.onclick=()=>dl("yt-summary-log-"+new Date().toISOString().slice(0,10)+".json","application/json",JSON.stringify(logs().map(e=>({...e,title:ttl(e.id)})),null,2));
+  const r=$("#rtall"); if(r) r.onclick=()=>runBatch({items:failedIds().map(e=>({id:e.id,lv:lvOf(e)}))});
+  document.querySelectorAll("[data-rt]").forEach(b=>b.onclick=()=>{const[id,lv]=b.dataset.rt.split("|");runBatch({items:[{id,lv}],noConfirm:1})});
+  const x=$("#exl"); if(x) x.onclick=()=>dl("yt-summary-log-"+new Date().toISOString().slice(0,10)+".json","application/json",JSON.stringify(logs().map(e=>({...e,lv:lvOf(e),title:ttl(e.id)})),null,2));
 }
 function renderList(){renderList0();$("#bl").insertAdjacentHTML("afterbegin",failHtml());bindFail()}
 async function runBatch(o={}){
   if(job) return alert("一括要約を実行中です。");
   const key=(LS.get("yta_key")||"").trim(), model=(LS.get("yta_model")||"gemini-3.5-flash-lite").trim();
   if(!key) return alert("APIキーが未設定です。動画の詳細パネルの「Gemini設定」で入力してください。");
-  const all=o.ids?[...o.ids]:[...sel], skipDone=o.ids?false:$("#skipdone").checked, ids=skipDone?all.filter(id=>!isDone(id)):all, skipped=all.length-ids.length;
-  if(!ids.length) return alert("要約する動画がありません（すべて要約済みです）。");
+  const lvB=blv(), all=o.items?[...o.items]:[...sel].map(id=>({id,lv:lvB})), skipDone=o.items?false:$("#skipdone").checked,
+    items=skipDone?all.filter(x=>!isDone(x.id,x.lv)):all, skipped=all.length-items.length, lvs=[...new Set(all.map(x=>lvn(x.lv)))].join("・");
+  if(!items.length) return alert("要約する動画がありません（すべて要約済みです）。");
   const conc=Math.min(5,Math.max(1,+$("#conc").value||3)); LS.set("yta_conc",conc);
-  if(!o.noConfirm&&!confirm(`${ids.length}本を要約します（無料枠の上限に注意）。\n並行数: ${conc} / モデル: ${model}`+(skipDone?`\n要約済み${skipped}本はスキップします。`:o.ids?"":"\n要約済みも再要約します（APIを消費します）。"))) return;
-  const ctl=new AbortController(); job={stop:false}; let ok=0,fail=0,i=0,note="",stopMsg="",c403=0,sumMs=0,T1=0; const fails=[],act=new Map(),T0=Date.now();
-  const sec=t=>Math.floor((Date.now()-t)/1000);
+  if(!o.noConfirm&&!confirm(`${items.length}本を「${lvs}」で要約します（無料枠の上限に注意）。\n並行数: ${conc} / モデル: ${model}`+(items.some(x=>x.lv==="detail"||x.lv==="full")?"\n詳しい・徹底は1本あたりの処理時間とトークン消費が大きくなります。":"")+(skipDone?`\n要約済み${skipped}本はスキップします。`:o.items?"":"\n要約済みも再要約します（APIを消費します）。"))) return;
+  const ctl=new AbortController(); job={stop:false}; let ok=0,fail=0,i=0,nosave=0,note="",stopMsg="",c403=0,sumMs=0,T1=0; const fails=[],act=new Map(),T0=Date.now();
+  const sec=t=>Math.floor((Date.now()-t)/1000), ak=x=>x.id+"|"+x.lv;
   function prog(end){
     const fin=skipped+ok+fail,left=all.length-fin,el=Math.floor(((T1||Date.now())-T0)/1000);
-    $("#bp").innerHTML=`<b>${fin}/${all.length}本完了</b>（成功${ok}・失敗${fail}・キャッシュ済みスキップ${skipped}${end&&left?`・未処理${left}`:""}）・全体 ${el}秒${end&&ok?`・成功分の平均 ${(sumMs/ok/1000).toFixed(1)}秒/本`:""}<progress max="${all.length}" value="${fin}"></progress>`
-      +(end?"":[...act].map(([id,t])=>`<div class="note">処理中… ${esc(ttl(id).slice(0,40))} ${sec(t)}秒</div>`).join(""))
+    $("#bp").innerHTML=`<b>${fin}/${all.length}本完了</b>（${esc(lvs)}・成功${ok}・失敗${fail}・キャッシュ済みスキップ${skipped}${end&&left?`・未処理${left}`:""}）・全体 ${el}秒${end&&ok?`・成功分の平均 ${(sumMs/ok/1000).toFixed(1)}秒/本`:""}<progress max="${all.length}" value="${fin}"></progress>`
+      +(end?"":[...act.values()].map(a=>`<div class="note">処理中… ${esc(ttl(a.x.id).slice(0,40))}（${esc(lvn(a.x.lv))}） ${sec(a.t)}秒</div>`).join(""))
       +(note?`<div class="note">${esc(note)}</div>`:"")
-      +(fails.length?`<details open><summary>失敗 ${fails.length}本</summary>${fails.slice(0,30).map(([id,r])=>`<div class="note">${esc(ttl(id))}：${esc(r)}</div>`).join("")}<div class="note">対処のヒントは下の「失敗中」リストで動画ごとに確認できます。</div></details>`:"")
+      +(nosave?`<div class="err">${nosave}本はブラウザの保存容量が上限のため保存できませんでした。「要約一覧」からJSONで保存し、不要な要約を整理してください。</div>`:"")
+      +(fails.length?`<details open><summary>失敗 ${fails.length}本</summary>${fails.slice(0,30).map(([id,lv,r])=>`<div class="note">${esc(ttl(id))}（${esc(lvn(lv))}）：${esc(r)}</div>`).join("")}<div class="note">対処のヒントは下の「失敗中」リストで動画ごとに確認できます。</div></details>`:"")
       +(end?(fails.length?`<button class="pri" id="rtb">失敗${fails.length}本を再試行</button>`:""):'<button id="cx">キャンセル</button>');
     const c=$("#cx"); if(c)c.onclick=()=>{job.stop=true;stopMsg="キャンセルしました。";note="キャンセル中…";ctl.abort();prog()};
-    const r=$("#rtb"); if(r)r.onclick=()=>runBatch({ids:fails.map(f=>f[0])});
+    const r=$("#rtb"); if(r)r.onclick=()=>runBatch({items:fails.map(f=>({id:f[0],lv:f[1]}))});
   }
-  async function one(id){
-    const t0=Date.now(); act.set(id,t0);
+  async function one(x){
+    const t0=Date.now(),k=ak(x); act.set(k,{x,t:t0});
     for(let a=0;;a++){
-      if(job.stop){act.delete(id);return}
-      try{const text=await fetchSum(id,key,model,ctl.signal),ms=Date.now()-t0,at=Date.now();
-        LS.set("yta_sum_"+id,JSON.stringify({text,model,at,ms}));logAdd({id,ok:1,ms,model,at,n:a+1,src:"batch"});ok++;sumMs+=ms;c403=0;act.delete(id);return}
-      catch(x){
-        if(x.name==="AbortError"){act.delete(id);return}
-        if(x.st===429&&a<3){const w=Math.min(90,Math.max(10,x.retry||15*2**a))+1;note=`429のため${w}秒待って再試行します（${a+1}/3）`;prog();await sleep(w*1000,ctl.signal);note="";continue}
-        if(x.st>=500&&a<2){await sleep(3000*(a+1),ctl.signal);continue}
-        fail++;fails.push([id,reason(x)]);act.delete(id);
-        logAdd({id,ok:0,ms:Date.now()-t0,model,st:x.st||0,msg:reason(x),n:a+1,at:Date.now(),src:"batch"});
-        c403=x.st===403?c403+1:0;
-        if(x.st===429){job.stop=true;stopMsg="無料枠の上限が続いたため停止しました。時間をおいて、失敗分を再試行してください（要約済みは自動でスキップされます）。"}
-        else if(x.st===404||x.st===400&&/API key/i.test(x.message)){job.stop=true;stopMsg="キーまたはモデル名の問題のため停止しました："+reason(x)}
+      if(job.stop){act.delete(k);return}
+      try{const text=await fetchSum(x.id,key,model,ctl.signal,x.lv),ms=Date.now()-t0,at=Date.now();
+        if(!LS.set(sKey(x.id,x.lv),JSON.stringify({text,model,at,ms,lv:x.lv})))nosave++;
+        logAdd({id:x.id,ok:1,ms,model,at,n:a+1,src:"batch",lv:x.lv});ok++;sumMs+=ms;c403=0;act.delete(k);return}
+      catch(e){
+        if(e.name==="AbortError"){act.delete(k);return}
+        if(e.st===429&&a<3){const w=Math.min(90,Math.max(10,e.retry||15*2**a))+1;note=`429のため${w}秒待って再試行します（${a+1}/3）`;prog();await sleep(w*1000,ctl.signal);note="";continue}
+        if(e.st>=500&&a<2){await sleep(3000*(a+1),ctl.signal);continue}
+        fail++;fails.push([x.id,x.lv,reason(e)]);act.delete(k);
+        logAdd({id:x.id,ok:0,ms:Date.now()-t0,model,st:e.st||0,msg:reason(e),n:a+1,at:Date.now(),src:"batch",lv:x.lv});
+        c403=e.st===403?c403+1:0;
+        if(e.st===429){job.stop=true;stopMsg="無料枠の上限が続いたため停止しました。時間をおいて、失敗分を再試行してください（要約済みは自動でスキップされます）。"}
+        else if(e.st===404||e.st===400&&/API key/i.test(e.message)){job.stop=true;stopMsg="キーまたはモデル名の問題のため停止しました："+reason(e)}
         else if(c403>=4){job.stop=true;stopMsg="403が4本連続したため停止しました。動画側の制限が続いている可能性もありますが、APIキーの権限・制限設定も確認してください。"}
         return;
       }
     }
   }
   openList(); prog(); const tm=setInterval(()=>{if(!T1)prog()},1000);
-  await Promise.all(Array.from({length:conc},async()=>{while(!job.stop&&i<ids.length){await one(ids[i++]);prog()}}));
+  await Promise.all(Array.from({length:conc},async()=>{while(!job.stop&&i<items.length){await one(items[i++]);prog()}}));
   T1=Date.now(); clearInterval(tm); note=stopMsg||"完了しました。"; prog(true); renderList(); job=null; upd();
 }
 $("#runb").onclick=()=>runBatch();
@@ -397,17 +461,17 @@ $("#runb").onclick=()=>runBatch();
 /* ---------- 要約一覧・エクスポート ---------- */
 function entries(){
   const o=[];
-  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith("yta_sum_")){try{const c=JSON.parse(localStorage.getItem(k)),id=k.slice(8),v=byId.get(id);
-    o.push({id,url:"https://www.youtube.com/watch?v="+id,title:v&&v.t||"",channel:v&&v.ch||"",model:c.model,at:c.at,summary:c.text})}catch(e){}}}}catch(e){}
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith("yta_sum_")){try{const c=JSON.parse(localStorage.getItem(k)),[id,l]=k.slice(8).split(":"),lv=LK[l]?l:"std",v=byId.get(id);
+    o.push({id,level:lv,levelName:lvn(lv),url:"https://www.youtube.com/watch?v="+id,title:v&&v.t||"",channel:v&&v.ch||"",model:c.model,at:c.at,summary:c.text})}catch(e){}}}}catch(e){}
   return o.sort((a,b)=>b.at-a.at);
 }
 function dl(name,mime,text){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function renderList0(){
   const es=entries(), d=new Date().toISOString().slice(0,10);
-  $("#bl").innerHTML=`<h3>要約済み ${es.length}本</h3><div class="row"><button id="exj">JSONで保存</button><button id="exm">Markdownで保存</button></div>`
-   +es.map(e=>`<details><summary>${esc(e.title||e.id)} <span class="note">${esc(e.channel)}</span></summary>${render(e.summary,e.id)}<div class="note"><a href="${e.url}" target="_blank" rel="noopener">YouTubeで開く</a>・${esc(e.model||"")}・${new Date(e.at).toLocaleString("ja-JP")}</div></details>`).join("");
+  $("#bl").innerHTML=`<h3>要約済み ${es.length}件（動画×レベル）</h3><div class="row"><button id="exj">JSONで保存</button><button id="exm">Markdownで保存</button></div>`
+   +es.map(e=>`<details><summary>${esc(e.title||e.id)} <span class="note">${esc(e.channel)}・${esc(e.levelName)}</span></summary>${render(e.summary,e.id)}<div class="note"><a href="${e.url}" target="_blank" rel="noopener">YouTubeで開く</a>・${esc(e.levelName)}・${esc(e.model||"")}・${new Date(e.at).toLocaleString("ja-JP")}</div></details>`).join("");
   $("#exj").onclick=()=>dl(`yt-summaries-${d}.json`,"application/json",JSON.stringify(es,null,2));
-  $("#exm").onclick=()=>dl(`yt-summaries-${d}.md`,"text/markdown","# YouTube要約\n\n"+es.map(e=>`## [${e.title||e.id}](${e.url})\n\n- チャンネル: ${e.channel||"不明"}\n- 要約日時: ${new Date(e.at).toLocaleString("ja-JP")}（${e.model||""}）\n\n${e.summary}\n`).join("\n"));
+  $("#exm").onclick=()=>dl(`yt-summaries-${d}.md`,"text/markdown","# YouTube要約\n\n"+es.map(e=>`## [${e.title||e.id}](${e.url})\n\n- チャンネル: ${e.channel||"不明"}\n- レベル: ${e.levelName}\n- 要約日時: ${new Date(e.at).toLocaleString("ja-JP")}（${e.model||""}）\n\n${String(e.summary).replace(/^#{2,4} /gm,"##### ")}\n`).join("\n"));
 }
 function openList(){renderList();const b=$("#bd");if(!b.open)b.showModal()}
 $("#listbtn").onclick=()=>{$("#bp").innerHTML="";openList()};
@@ -429,6 +493,98 @@ $("#file").parentElement.addEventListener("click",async e=>{
   if(!FSA) return; e.preventDefault();
   try{const [h]=await showOpenFilePicker({types:[{description:"JSON",accept:{"application/json":[".json"]}}]});saveH(h);load(await h.getFile())}
   catch(err){if(err.name!=="AbortError")fail("ファイル選択に失敗しました。JSONを画面へドロップして読み込んでください。")}});
+
+/* ---------- Google Drive連携 ---------- */
+const CID="331082631376-i59ad9fm9uc6sshdfub4ndaptuoa8sti.apps.googleusercontent.com",SCOPE="https://www.googleapis.com/auth/drive.readonly",FK="yta_drive_folder",DAPI="https://www.googleapis.com/drive/v3/files",PREF=/^watch-history.*\.json$/i;
+let tok=null,tc=null,pend=null,dbusy=false;
+if(location.protocol!=="file:") addEventListener("load",()=>{const s=document.createElement("script");s.src="https://accounts.google.com/gsi/client";s.async=true;document.head.appendChild(s)});
+const sz=b=>{b=+b||0;return b>=1048576?(b/1048576).toFixed(1)+"MB":Math.max(1,Math.round(b/1024))+"KB"};
+function parseFid(x){x=String(x||"").trim();const m=x.match(/\/folders\/([\w-]{10,})/)||x.match(/[?&]id=([\w-]{10,})/);return m?m[1]:/^[\w-]{10,}$/.test(x)?x:""}
+const setD=(h,err)=>{$("#dst").innerHTML=h?`<div class="${err?"err":"note"}" style="margin-top:10px">${h}</div>`:""};
+const dbtn=b=>document.querySelectorAll("#dgo,#dpick,#dok,.drvgo").forEach(e=>e.disabled=b);
+function openDrv(){const d=$("#drv");if(!d.open){d.showModal();$("#fid").value=LS.get(FK)||"";$("#fnote").textContent=LS.get(FK)?"保存済みのフォルダを使います。":"フォルダのURLを貼ると、IDを自動で取り出します。"}}
+function getToken(){return new Promise((res,rej)=>{
+  if(tok&&Date.now()<tok.exp-60000) return res(tok.t);
+  if(!(window.google&&google.accounts&&google.accounts.oauth2)) return rej({code:"gsi"});
+  pend={res,rej};
+  if(!tc) tc=google.accounts.oauth2.initTokenClient({client_id:CID,scope:SCOPE,
+    callback:r=>{const p=pend;pend=null;if(!p)return;if(r.error)return p.rej({code:"tok",error:r.error});tok={t:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000};p.res(tok.t)},
+    error_callback:e=>{const p=pend;pend=null;if(p)p.rej({code:"pop",type:e&&e.type})}});
+  tc.requestAccessToken();
+})}
+async function apiErr(r){const j=await r.json().catch(()=>({})),e=j.error||{};return{code:"api",st:r.status,msg:e.message||"",reason:(e.errors&&e.errors[0]&&e.errors[0].reason)||""}}
+function dmsg(e){
+  if(e.code==="gsi")return "Googleのログイン用スクリプトを読み込めませんでした。ネットワークや広告ブロッカーを確認し、ページを再読み込みしてください。";
+  if(e.code==="pop")return e.type==="popup_closed"?"ログイン画面が閉じられました。もう一度ボタンを押してください。":"ポップアップを開けませんでした。ブラウザのポップアップを許可してから、もう一度押してください。";
+  if(e.code==="tok")return e.error==="access_denied"?"アクセスが許可されませんでした。テストユーザーに登録したアカウントでログインしたか、「許可」を押したか確認してください。":"ログインに失敗しました（"+esc(e.error)+"）。";
+  if(e.code==="net")return "Googleとの通信に失敗しました。ネットワークを確認してもう一度お試しください。";
+  if(e.code==="api"){
+    if(e.st===401){tok=null;return "ログインの有効期限が切れました（約1時間）。もう一度ボタンを押してください。"}
+    if(e.st===404)return "フォルダまたはファイルが見つかりません。IDが正しいか、ログイン中のアカウントに共有されているか確認してください。";
+    if(e.st===403)return "アクセスが拒否されました（"+esc(e.reason||"403")+"）。Drive APIの有効化、フォルダの共有、テストユーザー登録を確認してください。"+(e.msg?`<div class="note">${esc(e.msg)}</div>`:"");
+    if(e.st===429)return "リクエストが多すぎます。少し待ってから再試行してください。";
+    return "Drive APIエラー "+e.st+(e.msg?"："+esc(e.msg):"");
+  }
+  return "読み込みに失敗しました："+esc(e&&e.message||String(e));
+}
+async function driveList(fid,t){
+  let out=[],pt="";
+  for(let p=0;p<5;p++){
+    const q=`'${fid}' in parents and trashed=false and mimeType!='application/vnd.google-apps.folder'`;
+    const u=`${DAPI}?q=${encodeURIComponent(q)}&fields=${encodeURIComponent("nextPageToken,files(id,name,size,modifiedTime,mimeType)")}&orderBy=modifiedTime%20desc&pageSize=200&supportsAllDrives=true&includeItemsFromAllDrives=true`+(pt?"&pageToken="+encodeURIComponent(pt):"");
+    const r=await fetch(u,{headers:{Authorization:"Bearer "+t}}).catch(()=>{throw{code:"net"}});
+    if(!r.ok) throw await apiErr(r);
+    const j=await r.json(); out=out.concat(j.files||[]); pt=j.nextPageToken; if(!pt)break;
+  }
+  out=out.filter(f=>/\.json$/i.test(f.name)||f.mimeType==="application/json");
+  const rk=f=>PREF.test(f.name)?0:1;
+  return out.sort((a,b)=>rk(a)-rk(b)||String(b.modifiedTime).localeCompare(a.modifiedTime));
+}
+async function driveLoad(f,t,n){
+  $("#dfiles").innerHTML=""; setD(`「${esc(f.name)}」をダウンロードしています…`);
+  const r=await fetch(`${DAPI}/${encodeURIComponent(f.id)}?alt=media&supportsAllDrives=true`,{headers:{Authorization:"Bearer "+t}}).catch(()=>{throw{code:"net"}});
+  if(!r.ok) throw await apiErr(r);
+  const tot=+f.size||+r.headers.get("content-length")||0, ch=[]; let got=0;
+  if(r.body){const rd=r.body.getReader();for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;setD(`「${esc(f.name)}」をダウンロード中… ${sz(got)}${tot?" / "+sz(tot):""}`)}}else ch.push(await r.arrayBuffer());
+  setD("読み込んでいます…（件数が多いと数秒かかります）"); await new Promise(r=>setTimeout(r,30));
+  if(await load(new Blob(ch,{type:"application/json"}))){
+    $("#stats").insertAdjacentText("beforeend","・Drive: "+f.name+(n>1?`（フォルダ内${n}件から自動選択。変更は「Drive設定」→「一覧から選ぶ」）`:""));
+    $("#drv").close();
+  }else setD("ダウンロードはできましたが、JSONとして読み込めませんでした。Takeoutの watch-history.json か確認してください（画面上部のメッセージも参照）。",1);
+}
+function showPick(fs,multi){
+  setD(multi?"watch-history*.json が複数あります。読み込むファイルを選んでください。":"読み込むファイルを選んでください。");
+  $("#dfiles").innerHTML=fs.map((f,i)=>`<label><input type="radio" name="df" value="${i}"${i?"":" checked"}> ${esc(f.name)} <span class="note">${sz(f.size)}・${new Date(f.modifiedTime).toLocaleString("ja-JP")}</span></label>`).join("")+'<button class="pri" id="dok" style="margin-top:8px">このファイルを読み込む</button>';
+  $("#dok").onclick=async()=>{
+    if(dbusy)return; const f=fs[+document.querySelector("input[name=df]:checked").value]; dbusy=true;dbtn(true);
+    try{const t=await getToken();await driveLoad(f,t,fs.length)}catch(e){setD(dmsg(e),1)}finally{dbusy=false;dbtn(false)}};
+}
+async function driveRun(fid,o){
+  if(dbusy)return; dbusy=true; dbtn(true); $("#dfiles").innerHTML="";
+  setD("Googleにログインしています…ポップアップが開きます。開かない場合はブラウザのポップアップを許可してください。");
+  try{
+    const t=await getToken(); setD("フォルダ内のJSONを探しています…");
+    const fs=await driveList(fid,t);
+    if(!fs.length) return setD("このフォルダに .json ファイルが見つかりませんでした。フォルダIDと、ログイン中のアカウントの権限を確認してください。",1);
+    const pm=fs.filter(f=>PREF.test(f.name)).length;
+    if(o.pick||pm>1) return showPick(fs,!o.pick&&pm>1);
+    await driveLoad(fs[0],t,fs.length);
+  }catch(e){setD(dmsg(e),1)}finally{dbusy=false;dbtn(false)}
+}
+function driveStart(o={}){
+  if(location.protocol==="file:"){openDrv();return setD("file:// で直接開いた状態ではGoogleログインを使えません。GitHub Pagesまたは http://localhost で開いてください。",1)}
+  const d=$("#drv");
+  if(d.open){const raw=$("#fid").value.trim();if(raw){const id=parseFid(raw);if(!id)return setD("フォルダのURLまたはIDとして認識できませんでした。",1);LS.set(FK,id);$("#fid").value=id}}
+  if(!LS.get(FK)){openDrv();return setD("先にフォルダのURLまたはIDを入力してください。",1)}
+  openDrv(); driveRun(LS.get(FK),o);
+}
+document.querySelectorAll(".drvgo").forEach(b=>b.onclick=()=>driveStart());
+$("#drvcfg").onclick=()=>{openDrv();setD("")};
+$("#dgo").onclick=()=>driveStart(); $("#dpick").onclick=()=>driveStart({pick:1}); $("#dclose").onclick=()=>$("#drv").close();
+$("#fsave").onclick=()=>{const id=parseFid($("#fid").value);
+  if(!id){$("#fnote").textContent="フォルダのURLまたはIDとして認識できませんでした。例: https://drive.google.com/drive/folders/xxxxxxxx";return}
+  $("#fid").value=id; $("#fnote").textContent=LS.set(FK,id)?"保存しました（"+id.slice(0,4)+"…"+id.slice(-4)+"）。次回からは「Driveから読み込む」だけで進めます。":"保存できませんでした（ブラウザの保存が無効の可能性があります）。"};
+$("#fdel").onclick=()=>{try{localStorage.removeItem(FK)}catch(e){}$("#fid").value="";$("#fnote").textContent="フォルダIDを削除しました。"};
 </script>
 </body>
 </html>
