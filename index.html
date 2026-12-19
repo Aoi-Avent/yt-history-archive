@@ -951,5 +951,244 @@ $("#xbtn").onclick=openExport;$("#xclose").onclick=()=>$("#xd").close();$("#xgo"
 document.querySelectorAll("#xd select").forEach(e=>e.addEventListener("change",exInfo));
 usageUi();catUi();
 </script>
+<!-- ===== v3 追加：常駐ミニAIチャット＋宣言型生成UI（段階1） ===== -->
+<style>
+#aic{position:fixed;left:14px;bottom:14px;z-index:36;width:48px;height:48px;border-radius:50%;background:var(--ac);color:#0a0a0a;font-size:22px;padding:0;box-shadow:0 2px 10px #0008}
+#aip{position:fixed;left:0;top:0;bottom:0;width:min(400px,100%);background:var(--bg2);border-right:1px solid var(--bd);z-index:36;display:none;flex-direction:column}
+#aip.wide{width:min(70vw,900px)}
+body.aiopen #aip{display:flex}body.aiopen #aic{display:none}
+@media(min-width:1000px){body.aiopen{padding-left:400px}body.aiopen #bar{left:400px}body.aiopen.aiw{padding-left:min(70vw,900px)}body.aiopen.aiw #bar{left:min(70vw,900px)}}
+#aih{padding:8px 10px;border-bottom:1px solid var(--bd)}#aih button{padding:5px 9px;font-size:12px}
+#aim{flex:1;overflow-y:auto;padding:4px 0 8px}
+#aif{border-top:1px solid var(--bd);padding:8px 10px}
+#ait{width:100%;resize:none;background:#121212;border:1px solid var(--bd);border-radius:14px;color:var(--tx);padding:8px 12px;font:inherit;max-height:120px}
+.am{margin:10px 12px}.am .bub{line-height:1.7;word-break:break-word}
+.am.u .bub{background:var(--bg3);border-radius:14px 14px 4px 14px;margin-left:auto;max-width:88%;padding:8px 12px;width:fit-content}
+.bk{margin:12px 0}.bk h4{margin:0 0 6px;font-size:13px}.bk .sub{color:var(--tx2);font-size:12px;margin:0 0 6px}
+.mg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.car{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px}.car .mc{flex:0 0 150px}
+.mc{cursor:pointer;min-width:0}.mth{position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:var(--bg3)}
+.mth img{width:100%;height:100%;object-fit:cover;display:block}
+.bd2{position:absolute;right:4px;bottom:4px;background:#000c;border-radius:4px;padding:1px 5px;font-size:11px}
+.mti{font-size:12px;line-height:1.4;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.mch{font-size:11px;color:var(--tx2)}
+.rw{display:flex;gap:8px;align-items:center;padding:5px 0;cursor:pointer;border-bottom:1px solid var(--bd)}.rw .mth{flex:0 0 96px}.rw .rt{flex:1;min-width:0}
+.rk{flex:0 0 26px;height:26px;border-radius:50%;background:var(--bg3);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px}.rk.t3{background:var(--ac);color:#0a0a0a}
+.hero{cursor:pointer;background:var(--bg3);border-radius:12px;overflow:hidden}.hero img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}.hero div{padding:8px 12px;line-height:1.6}
+.tl{display:flex;align-items:flex-end;gap:2px;height:90px;overflow-x:auto}.tl i{flex:1 0 5px;background:var(--ac);border-radius:2px 2px 0 0;min-height:1px}.tl i.z{background:var(--bg3)}
+.stt{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}.stt div{background:var(--bg3);border-radius:10px;padding:10px;text-align:center}.stt b{display:block;font-size:24px}.stt span{font-size:11px;color:var(--tx2)}
+.chip{display:inline-block;background:var(--bg3);border-radius:14px;padding:5px 11px;font-size:12px;margin:3px 4px 0 0;cursor:pointer}.chip:hover{background:#3a3a3a}.chip.ap{border:1px solid var(--ac)}
+.sc{background:var(--bg3);border-radius:10px;padding:10px 12px;line-height:1.6;font-size:13px}.sc details{margin-top:4px}
+.ec{background:var(--bg3);border-radius:10px;padding:12px;text-align:center}.ec.e{background:#3a1a1a;border:1px solid #6b2a2a;text-align:left}
+.ft{font-size:11px;color:var(--tx2);margin-top:10px}.ft summary{cursor:pointer}.ft ul{margin:4px 0;padding-left:18px}
+.tb{margin-top:6px}.tb .chip{font-size:11px}
+.cfm{margin:10px 12px;background:var(--bg3);border:1px solid var(--ac);border-radius:12px;padding:10px 12px;line-height:1.7;font-size:13px}
+</style>
+<button id="aic" title="AIチャットを開く" aria-label="AIチャットを開く">💬</button>
+<aside id="aip" aria-label="AIチャット">
+  <div id="aih"><div class="row" style="justify-content:space-between"><b>💬 AIチャット</b>
+    <span class="row" style="gap:4px"><button id="aipin" title="ピン留めボード">📌</button><button id="aiw" title="広げる／戻す">⇔</button><button id="aiclr" title="会話を消去">🗑</button><button id="aimin" title="小さくする">－</button></span></div>
+    <div class="row" style="margin-top:6px;gap:6px"><select id="aisc" aria-label="質問の範囲"><option value="all">履歴全体について</option><option value="video">開いている動画について</option></select>
+    <button id="aicp" title="質問と文脈をコピー">質問文をコピー</button><button id="aigm" title="コピーしてGeminiを開く">Geminiで開く</button></div>
+    <div class="note" id="aiscv"></div></div>
+  <div id="aim" role="log" aria-live="polite"></div>
+  <div id="aif"><div class="note" id="aist" style="margin:0 0 4px"></div>
+    <div class="row" style="flex-wrap:nowrap;align-items:flex-end"><textarea id="ait" rows="2" placeholder="例：2024年の夏に何見てた？" aria-label="質問"></textarea><button class="pri" id="aigo">送信</button></div></div>
+</aside>
+<script>
+"use strict";
+/* 宣言型生成UI：AIはJSONの設計図だけを返し、ここで検証して自前の部品で描く。
+   新ブロックは GUI.register(type,{c:検証,h:描画}) で足せる。 */
+(()=>{
+const CK="yta_chat",PK2="yta_pins",OK="yta_ai_open";
+let chat=[],pins=[],busyAi=false,lastCur=null,aggC=null,ctl=null;
+try{chat=JSON.parse(LS.get(CK)||"[]")}catch(e){}try{pins=JSON.parse(LS.get(PK2)||"[]")}catch(e){}
+if(!Array.isArray(chat))chat=[];if(!Array.isArray(pins))pins=[];
+const save=()=>{let a=chat.slice(-100);while(!LS.set(CK,JSON.stringify(a))&&a.length>4)a=a.slice(Math.ceil(a.length/4))};
+const savePins=()=>LS.set(PK2,JSON.stringify(pins))||alert("ピン留めを保存できませんでした（ブラウザの保存容量が上限です）。");
+const s80=(x,n=80)=>typeof x==="string"?x.trim().slice(0,n):"";
+const MK=/^\d{4}-(0[1-9]|1[0-2])$/,IDR=/^[\w-]{11}$/,SN={recent:"最近見た順",count:"視聴回数順",old:"古い順"};
+const nm=(x,end)=>{x=String(x||"");if(MK.test(x))return x;if(/^\d{4}$/.test(x))return x+(end?"-12":"-01");return""};
+function cleanQ(q){if(!q||typeof q!=="object")return null;const o={};
+  if(s80(q.q))o.q=s80(q.q);if(s80(q.ch))o.ch=s80(q.ch);
+  const f=nm(q.from),t=nm(q.to,1);if(f)o.from=f;if(t)o.to=t;
+  if(+q.min>1)o.min=Math.min(+q.min|0,9999);
+  o.sort=SN[q.sort]?q.sort:"recent";o.limit=Math.max(1,Math.min(60,Math.floor(+q.limit)||12));return o}
+const descQ=q=>[q.q&&`キーワード「${q.q}」`,q.ch&&`チャンネル「${q.ch}」`,(q.from||q.to)&&`期間 ${q.from||"…"}〜${q.to||"…"}`,q.min&&`${q.min}回以上`,SN[q.sort],`上限${q.limit}`].filter(Boolean).join("・");
+/* クエリ実行（ローカル）。AIには結果を渡さない */
+function runQ(q,o){o=o||{};const terms=(q.q||"").toLowerCase().split(/\s+/).filter(Boolean),ch=(q.ch||"").toLowerCase(),f=q.from||"",t=q.to||"9999-99",per=!!(q.from||q.to),all=[];
+  for(const v of vids){
+    if(terms.some(x=>!(v.s||"").includes(x)))continue;
+    if(ch&&!(v.ch||"").toLowerCase().includes(ch))continue;
+    let c=v.n;if(per){c=0;for(const k of v.ks||[])if(k>=f&&k<=t)c+=v.m[k];if(!c)continue}
+    if(q.min&&c<q.min)continue;all.push({v,c})}
+  if(!o.nosort){const so=o.sort||q.sort;all.sort(so==="count"?(a,b)=>b.c-a.c||b.v.last-a.v.last:so==="old"?(a,b)=>a.v.first-b.v.first:(a,b)=>b.v.last-a.v.last)}
+  return{all,items:o.nosort?[]:all.slice(0,q.limit)}}
+/* ---- ブロック ---- */
+const thumb=(id,s)=>`https://i.ytimg.com/vi/${encodeURIComponent(id)}/${s||"mqdefault"}.jpg`,vt=v=>v.t||"（タイトル不明）"+v.id;
+const img=(id,s)=>`<img loading="lazy" alt="" src="${thumb(id,s)}" onerror="this.style.visibility='hidden'">`;
+const getQ=(b,x)=>b.query||x.qs[b.q]||{limit:12,sort:"recent"};
+const chip=(l,att)=>`<span class="chip" role="button" tabindex="0" ${att}>${esc(l)}</span>`;
+const emptyH=(t,n,ch)=>`<div class="bk ec"><b>${esc(t||"該当なし")}</b><div class="note">${esc(n||"")}</div>${(ch||[]).map(c=>chip(c.label,`data-ask="${esc(c.ask)}"`)).join("")}</div>`;
+const sq=(b,o,qs)=>{if(typeof b.q==="string"&&qs[b.q])o.q=b.q;else if(b.query){const c=cleanQ(b.query);if(!c)return 0;o.query=c}else return 0;return 1};
+function coll(b,x,kind){const q=getQ(b,x),r=runQ(q,kind==="ranking"?{sort:"count"}:{});x.log.push({d:descQ(q),n:r.all.length,m:r.items.length});
+  if(!r.items.length)return emptyH("該当する動画がありません","条件："+descQ(q),[{label:"条件をゆるめて探し直す",ask:"直前の条件をゆるめて探し直して"}]);
+  const bc=c=>c?c+"回":"",ids=r.items.filter(i=>!cached(i.v.id,"std")).map(i=>i.v.id).slice(0,20);
+  const mc=i=>`<div class="mc" data-vid="${esc(i.v.id)}" tabindex="0"><div class="mth">${img(i.v.id)}<span class="bd2">${bc(i.c)}</span></div><div class="mti">${esc(vt(i.v))}</div><div class="mch">${esc(i.v.ch||"")}</div></div>`;
+  const row=(i,k)=>`<div class="rw" data-vid="${esc(i.v.id)}" tabindex="0">${kind==="ranking"?`<span class="rk${k<3?" t3":""}">${k+1}</span>`:""}<div class="mth">${img(i.v.id)}</div><div class="rt"><div class="mti">${esc(vt(i.v))}</div><div class="mch">${esc(i.v.ch||"")}・${bc(i.c)}・最終 ${fmtD(i.v.last)}</div></div></div>`;
+  const body=kind==="grid"?`<div class="mg">${r.items.map(mc).join("")}</div>`:kind==="carousel"?`<div class="car">${r.items.map(mc).join("")}</div>`:r.items.map(row).join("");
+  return`<div class="bk">${b.title?`<h4>${esc(b.title)}</h4>`:""}<div class="sub">${r.all.length.toLocaleString()}本中 ${r.items.length}本を表示${ids.length?` ${chip("未要約を要約…",`data-sumbulk="${ids.join(",")}"`)}`:""}</div>${body}</div>`}
+const REG={
+ section:{c:(b,o,qs,d)=>{o.title=s80(b.title);o.note=s80(b.note,200);o.collapsed=!!b.collapsed;o.children=d<1&&Array.isArray(b.children)?b.children.slice(0,6).map(y=>cleanBlock(y,qs,d+1)).filter(Boolean):[];return o.title||o.children.length?o:null},
+  h:(b,x)=>`<details class="bk"${b.collapsed?"":" open"}><summary><b>${esc(b.title)}</b></summary>${b.note?`<div class="sub">${esc(b.note)}</div>`:""}${blocksHtml(b.children,x)}</details>`},
+ hero:{c:(b,o,qs)=>{o.reason=s80(b.reason,200);return sq(b,o,qs)?o:null},
+  h:(b,x)=>{const q=Object.assign({},getQ(b,x),{limit:1}),r=runQ(q);x.log.push({d:descQ(q),n:r.all.length,m:r.items.length});if(!r.items.length)return emptyH("該当する動画がありません","条件："+descQ(q));const v=r.items[0].v;return`<div class="bk hero" data-vid="${esc(v.id)}" tabindex="0">${img(v.id,"hqdefault")}<div><b>${esc(vt(v))}</b><div class="note">${esc(v.ch||"")}・${r.items[0].c}回</div>${b.reason?`<div>${esc(b.reason)}</div>`:""}</div></div>`}},
+ timeline:{c:(b,o,qs)=>{o.title=s80(b.title);return sq(b,o,qs)?o:null},
+  h:(b,x)=>{const q=getQ(b,x),r=runQ(q,{nosort:1}),f=q.from||"",t=q.to||"9999-99",m={};x.log.push({d:descQ(q),n:r.all.length,m:0});
+   for(const i of r.all)for(const k of i.v.ks||[])if(k>=f&&k<=t)m[k]=(m[k]||0)+i.v.m[k];
+   const ks=Object.keys(m).sort();if(!ks.length)return emptyH("期間内の視聴がありません","条件："+descQ(q));
+   let[y,mo]=ks[0].split("-").map(Number);const[y2,m2]=ks[ks.length-1].split("-").map(Number),s=[];
+   while(y<y2||(y===y2&&mo<=m2)){const k=y+"-"+pad(mo);s.push([k,m[k]||0]);if(++mo>12){mo=1;y++}}
+   let ser=s;if(s.length>72){const a={};s.forEach(([k,c])=>a[k.slice(0,4)]=(a[k.slice(0,4)]||0)+c);ser=Object.entries(a)}
+   const mx=Math.max(1,...ser.map(z=>z[1]));
+   return`<div class="bk">${b.title?`<h4>${esc(b.title)}</h4>`:""}<div class="tl">${ser.map(([k,c])=>`<i class="${c?"":"z"}" style="height:${c?Math.max(4,c/mx*100):2}%" title="${k}：${c}回"></i>`).join("")}</div><div class="sub" style="display:flex;justify-content:space-between"><span>${ser[0][0]}</span><span>最大 ${mx}回/${s.length>72?"年":"月"}</span><span>${ser[ser.length-1][0]}</span></div></div>`}},
+ stats:{c:(b,o,qs)=>{o.items=(Array.isArray(b.items)?b.items:[]).slice(0,6).map(it=>{const z={label:s80(it&&it.label,20),stat:["videos","views","channels"].includes(it&&it.stat)?it.stat:"videos"};return sq(it||{},z,qs)?z:null}).filter(Boolean);return o.items.length?o:null},
+  h:(b,x)=>`<div class="bk stt">${b.items.map(it=>{const q=getQ(it,x),r=runQ(q,{nosort:1});x.log.push({d:descQ(q),n:r.all.length,m:0});const n=it.stat==="views"?r.all.reduce((t,i)=>t+i.c,0):it.stat==="channels"?new Set(r.all.map(i=>i.v.ch).filter(Boolean)).size:r.all.length;return`<div><b>${n.toLocaleString()}</b><span>${esc(it.label||{videos:"本",views:"視聴回数",channels:"チャンネル"}[it.stat])}</span></div>`}).join("")}</div>`},
+ summary:{c:(b,o,qs)=>{if(IDR.test(b.id||""))o.id=b.id;else if(!sq(b,o,qs))return null;return o},
+  h:(b,x)=>{let id=b.id;if(!id){const r=runQ(Object.assign({},getQ(b,x),{limit:1}));if(!r.items.length)return emptyH("該当する動画がありません","");id=r.items[0].v.id}
+   const v=byId.get(id);if(!v)return"";const ls=LV.filter(l=>cached(id,l.k));
+   return`<div class="bk sc"><b>${esc(vt(v))}</b><div class="note">${esc(v.ch||"")}</div>${ls.length?ls.map((l,i)=>`<details${i?"":" open"}><summary>${esc(l.n)}</summary>${esc(plain((cached(id,l.k)||{}).text||"").slice(0,700))}…</details>`).join("")+`<div style="margin-top:6px">${chip("詳細パネルで全文",`data-vid="${esc(id)}"`)}</div>`:`<div class="note">まだ要約がありません。</div><div style="margin-top:6px">${chip("要約する…",`data-sumbulk="${esc(id)}"`)}</div>`}</div>`}},
+ chips:{c:(b,o)=>{o.items=(Array.isArray(b.items)?b.items:[]).slice(0,6).map(i=>({label:s80(i&&i.label,30),ask:s80(i&&i.ask,200)})).filter(i=>i.label&&i.ask);return o.items.length?o:null},
+  h:b=>`<div class="bk">${b.items.map(i=>chip(i.label,`data-ask="${esc(i.ask)}"`)).join("")}</div>`},
+ filters:{c:(b,o)=>{o.items=(Array.isArray(b.items)?b.items:[]).slice(0,8).map(i=>({label:s80(i&&i.label,30),apply:cleanAct(Object.assign({do:"apply"},i&&i.apply))})).filter(i=>i.label&&i.apply);return o.items.length?o:null},
+  h:b=>`<div class="bk"><div class="sub">画面の絞り込みを変える</div>${b.items.map(i=>chip(i.label,`data-apply="${esc(JSON.stringify(i.apply))}"`).replace('class="chip"','class="chip ap"')).join("")}</div>`},
+ empty:{c:(b,o)=>{o.title=s80(b.title,40);o.note=s80(b.note,200);return o},h:b=>emptyH(b.title,b.note)},
+ error:{c:(b,o)=>{o.title=s80(b.title,40);o.note=s80(b.note,300);return o},h:b=>`<div class="bk ec e"><b>${esc(b.title||"エラー")}</b><div>${esc(b.note||"")}</div></div>`},
+ footer:{c:(b,o)=>{o.note=s80(b.note,300);return o},h:()=>""}
+};
+["grid","list","ranking","carousel"].forEach(k=>REG[k]={c:(b,o,qs)=>{o.title=s80(b.title);return sq(b,o,qs)?o:null},h:(b,x)=>coll(b,x,k)});
+REG.pinboard={c:(b,o)=>o,h:()=>pinsHtml()};
+function cleanBlock(b,qs,d){if(!b||typeof b!=="object"||!Object.prototype.hasOwnProperty.call(REG,b.type))return null;try{return REG[b.type].c(b,{type:b.type},qs,d||0)}catch(e){return null}}
+function blocksHtml(l,x){return(l||[]).map(b=>{try{return REG[b.type].h(b,x)}catch(e){return""}}).join("")}
+function pinsHtml(){return`<div class="bk"><h4>📌 ピン留めボード</h4>${pins.length?pins.map((p,i)=>`<div class="rw"><div class="rt"><b>${esc(p.n)}</b><div class="mch">${new Date(p.at).toLocaleDateString("ja-JP")}</div></div>${chip("開く",`data-pinopen="${i}"`)}${chip("削除",`data-pindel="${i}"`)}</div>`).join(""):'<div class="note">まだありません。結果の下の「ピン留め」で保存できます。</div>'}</div>`}
+/* ---- アクション（決められた動詞のみ） ---- */
+const OPEN={cat:"#catbtn",export:"#xbtn",usage:"#usagebtn",list:"#listbtn",playlist:"#plbtn"};
+function cleanAct(a){if(!a||typeof a!=="object")return null;
+  if(a.do==="open")return OPEN[a.target]?{do:"open",target:a.target}:null;
+  if(a.do!=="apply")return null;const o={do:"apply"};if(a.reset)o.reset=true;
+  if(typeof a.q==="string")o.q=s80(a.q);if(a.yr!==undefined)o.yr=String(a.yr).slice(0,4);if(a.mo!==undefined)o.mo=String(a.mo).padStart(2,"0").slice(0,2).replace(/^0+$/,"");
+  if(["recent","count","old"].includes(a.so))o.so=a.so;return o}
+function doAct(a){a=cleanAct(a);if(!a)return null;
+  if(a.do==="open"){const e=$(OPEN[a.target]);if(e)e.click();return e?"画面を開きました："+a.target:null}
+  if(!vids.length)return null;const d=[],set=(s,v)=>{const e=$(s);if(![...e.options].some(o=>o.value===v))return false;e.value=v;return true};
+  if(a.reset){$("#q").value="";$("#yr").value="";$("#mo").value=""}
+  if(a.q!==undefined){$("#q").value=a.q;d.push(a.q?`検索「${a.q}」`:"検索を解除")}
+  if(a.yr!==undefined)d.push(set("#yr",a.yr)?(a.yr?a.yr+"年":"年を解除"):`${a.yr}年は履歴にありません`);
+  if(a.mo!==undefined)d.push(set("#mo",a.mo)?(a.mo?+a.mo+"月":"月を解除"):"月の指定が不正でした");
+  if(a.so){set("#so",a.so);d.push(SN[a.so])}
+  apply();return"画面を変更："+(d.join("・")||"絞り込みを更新")}
+/* ---- AIへの文脈（集計値と代表例だけ） ---- */
+function agg(){const k=vids.length+"|"+total;if(aggC&&aggC.k===k)return aggC.t;
+  const yr={},mo={},ch={};for(const v of vids){if(v.ch)ch[v.ch]=(ch[v.ch]||0)+v.n;for(const m of v.ks||[]){mo[m]=(mo[m]||0)+v.m[m];yr[m.slice(0,4)]=(yr[m.slice(0,4)]||0)+v.m[m]}}
+  const ms=Object.keys(mo).sort().slice(-24),top=Object.entries(ch).sort((a,b)=>b[1]-a[1]).slice(0,25),tv=[...vids].sort((a,b)=>b.n-a.n).slice(0,10);
+  const t=`全体：動画${vids.length}本・視聴${total}回・期間${fmtD(vids.reduce((m,v)=>Math.min(m,v.first),Infinity))}〜${fmtD(vids.reduce((m,v)=>Math.max(m,v.last),0))}・チャンネル${chanCount}件\n年別視聴回数：`+Object.keys(yr).sort().map(y=>y+":"+yr[y]).join(", ")+"\n直近24か月："+ms.map(m=>m+":"+mo[m]).join(", ")+"\n上位チャンネル："+top.map(([n,c])=>n.slice(0,30)+"("+c+")").join(", ")+"\nよく見た動画上位："+tv.map(v=>vt(v).slice(0,40)+"("+v.n+"回)").join(" / ");
+  aggC={k,t};return t}
+const SENT_ALL=["全体の本数・視聴回数・期間","年別と直近24か月の視聴回数","上位チャンネル25件と回数","よく見た動画上位10件のタイトル","画面の絞り込み状態","直近の会話（最大8件）"];
+const SENT_VID=["動画のタイトル・チャンネル・視聴回数・日付","保存済み要約（あれば先頭2500字）","動画そのもの（URL参照）","直近の会話（最大8件）"];
+const SYS=`あなたはYouTube視聴履歴アーカイブ内蔵のアシスタントです。必ずJSONオブジェクト1つだけを返してください（前後の文章・コードフェンス禁止）。HTMLやコードは書かず、下のブロックから選んで設計図にします。
+{"say":"本文（日本語・1〜4文・Markdown不使用）","queries":{"名前(半角英数)":{クエリ}},"blocks":[ブロック],"actions":[アクション]}
+【クエリ】{"q":"キーワード(空白区切りAND)","ch":"チャンネル名の一部","from":"YYYY-MM","to":"YYYY-MM","min":最小視聴回数,"sort":"recent|count|old","limit":1〜60}。from/toを付けると期間内の視聴で絞り、回数も期間内の数になる。クエリはアプリがローカルで実行する（結果はあなたには見えない）。
+【ブロック】クエリは "q":"queries名" か "query":{…}で指定。同じクエリを別の見せ方に差し替えられる。
+section{title,note,collapsed,children:[ブロック]} / grid|list|ranking|carousel{q,title} / hero{q,reason} / timeline{q,title}（月別視聴数） / stats{items:[{label,stat:"videos|views|channels",q}]} / summary{id}または{q} / chips{items:[{label,ask}]}（次の質問） / filters{items:[{label,apply:{yr,mo,q,so}}]}（画面の絞り込み提案） / empty{title,note} / error{title,note} / footer{note}
+【アクション】画面を実際に動かす依頼のとき：{"do":"apply","yr":"2024","mo":"07","q":"","so":"recent|count|old"}（指定した項目だけ変更。reset:trueで他を解除。月は1つだけ指定可）／{"do":"open","target":"cat|export|usage|list|playlist"}（既存の画面を開く）。要約やカテゴリ分けの実行は、ユーザーが画面側で確認して行う。
+【ルール】質問に答えるときは、まずブロックで実データを見せる。動画の中身・個別の件数は推測せず、数値は渡された集計の範囲でのみ断言する。「夏」は6〜8月。年だけならfrom/toに年を入れる。「並べ替えて」「絞り込んで」はapplyアクション。時期が曖昧な質問（例：あの時何見てた）は聞き返さず、集計から候補期間を挙げてchipsで次の一手を出す。blocksは最大8個。動画について聞かれたときは、動画の内容そのものに答える（blocksは不要なら空）。`;
+function buildSys(sc,v){let t=SYS+"\n\n【今日】"+fmtD(Date.now())+"\n【渡されたデータ】\n"+agg();
+  t+=`\n【画面の状態】検索「${$("#q").value}」・年${$("#yr").value||"全期間"}・月${$("#mo").value||"全月"}・並び${$("#so").selectedOptions[0].text}・表示${view.length}本・選択中${sel.size}本`;
+  if(sc==="video"){const c=LV.map(l=>cached(v.id,l.k)).find(Boolean);t+=`\n【対象動画】${vt(v)}／${v.ch||"不明"}／視聴${v.n}回／初回${v.n?fmtD(v.first):"-"}／最終${v.n?fmtD(v.last):"-"}\n`+(c&&c.text?"保存済み要約：\n"+c.text.slice(0,2500):"保存済み要約なし（動画を直接見て答える）")}
+  return t}
+async function callAI(text,sc,v,sig){const{key,model}=rdy();if(!key){const x=new Error("APIキーが未設定です。動画の詳細パネルの「Gemini設定」に入れてください。");x.st=-2;throw x}
+  const h=chat.slice(0,-1).filter(m=>m.r==="u"||m.r==="a").slice(-8).map(m=>({role:m.r==="u"?"user":"model",parts:[{text:String(m.t||"(ブロック表示)").slice(0,600)}]}));while(h.length&&h[0].role!=="user")h.shift();
+  const go=async withVid=>{const parts=[];if(withVid)parts.push({file_data:{file_uri:"https://www.youtube.com/watch?v="+v.id,mime_type:"video/*"}});parts.push({text});
+    const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:"POST",signal:sig,headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({systemInstruction:{parts:[{text:buildSys(sc,v)}]},contents:[...h,{role:"user",parts}],generationConfig:{responseMimeType:"application/json",temperature:.4}})});
+    const d=await res.json().catch(()=>({}));usageRec(res.status,d.usageMetadata,"chat");
+    if(!res.ok){const e=d.error||{},x=new Error(e.message||"エラー");x.st=res.status;throw x}
+    const c=d.candidates&&d.candidates[0];return c&&c.content&&c.content.parts?c.content.parts.map(p=>p.text||"").join("").trim():""};
+  try{return{raw:await go(sc==="video"),vid:sc==="video"}}catch(e){if(e.name==="AbortError")throw e;
+    if(sc==="video"&&e.st===400)return{raw:await go(false),vid:false};if(!e.st)e.st=0;throw e}}
+function parseSpec(raw){let t=String(raw).trim().replace(/^```(?:json)?/i,"").replace(/```$/,"").trim(),o=null;
+  try{o=JSON.parse(t)}catch(e){const a=t.indexOf("{"),b=t.lastIndexOf("}");if(a>=0&&b>a)try{o=JSON.parse(t.slice(a,b+1))}catch(e2){}}
+  return o&&typeof o==="object"&&!Array.isArray(o)?o:null}
+function toMsg(raw,sc,v,vidUsed){const o=parseSpec(raw),m={r:"a",at:Date.now(),sc,scT:v?vt(v):"",sent:(sc==="video"?SENT_VID:SENT_ALL).filter(s=>vidUsed!==false||!/動画そのもの/.test(s))};
+  if(!o){m.t=String(raw).slice(0,1500)||"応答を読み取れませんでした。";return m}
+  m.t=s80(o.say,800);const qs={};
+  if(o.queries&&typeof o.queries==="object")for(const k of Object.keys(o.queries).slice(0,8)){const c=/^[\w-]{1,24}$/.test(k)&&cleanQ(o.queries[k]);if(c)qs[k]=c}
+  const bl=(Array.isArray(o.blocks)?o.blocks:[]).slice(0,8).map(b=>cleanBlock(b,qs,0)).filter(Boolean);
+  if(bl.length)m.spec={queries:qs,blocks:bl};
+  else if(Array.isArray(o.blocks)&&o.blocks.length)m.t=(m.t||"")+(m.t?"\n":"")+"（表示用の設計図を読み取れなかったため、文章だけでお答えします）";
+  m.did=(Array.isArray(o.actions)?o.actions.slice(0,3):[]).map(doAct).filter(Boolean);
+  if(!m.t&&!bl.length&&!m.did.length)m.t="うまく答えを組み立てられませんでした。聞き方を変えてもう一度お試しください。";return m}
+/* ---- 描画 ---- */
+function footH(m,x){const sc=m.sc==="video"?"開いている動画："+esc(m.scT):"履歴全体（集計のみ）";
+  return`<details class="ft"><summary>根拠フッター</summary><div>範囲：${sc}</div><div>AIへ送った情報：${(m.sent||[]).map(esc).join("、")||"—"}</div>${x.log.length?`<div>この画面の表示条件（アプリが端末内で集計）：</div><ul>${x.log.map(l=>`<li>${esc(l.d)} → ${l.n.toLocaleString()}本${l.m?`（${l.m}本表示）`:""}</li>`).join("")}</ul>`:""}<div>全履歴そのものは送っていません。AIの文章は集計の範囲での推測を含みます。</div></details>`}
+function msgH(m,i){if(m.r==="u")return`<div class="am u"><div class="bub">${esc(m.t)}</div></div>`;
+  const x={log:[],qs:m.spec?m.spec.queries:{}};let h=`<div class="am a">${m.t?`<div class="bub">${esc(m.t).replace(/\n/g,"<br>")}</div>`:""}`;
+  if(m.did&&m.did.length)h+=`<div class="note">🔧 ${m.did.map(esc).join("、")}</div>`;
+  if(m.spec){h+=blocksHtml(m.spec.blocks,x);const has=m.spec.blocks.some(b=>["grid","list","ranking","carousel","timeline"].includes(b.type));
+    h+=`<div class="tb">${has?"同じ条件を："+[["grid","グリッド"],["list","リスト"],["ranking","ランキング"],["carousel","棚"],["timeline","年表"]].map(([k,l])=>chip(l,`data-sw="${i}|${k}"`)).join(""):""}${chip("📌 ピン留め",`data-pinmsg="${i}"`)}</div>`}
+  return h+footH(m,x)+"</div>"}
+const EX=["2024年の夏に何見てた？","よく見たチャンネルをランキングで","再生回数順に並べ替えて","月ごとの視聴数の推移は？"];
+function renderChat(){const el=$("#aim");el.innerHTML=chat.length?chat.map(msgH).join(""):`<div class="am a"><div class="bub">履歴について何でも聞いてください。画面の絞り込みや並べ替えも、言葉で頼めます。</div>${EX.map(e=>chip(e,`data-ask="${esc(e)}"`)).join("")}</div>`;el.scrollTop=el.scrollHeight}
+function updSc(){const v=cur||lastCur;$("#aiscv").textContent=$("#aisc").value==="video"?(v?"対象：「"+vt(v).slice(0,40)+"」":"動画を開いてから質問してください"):""}
+const st=t=>{$("#aist").textContent=t||""};
+/* ---- 送信 ---- */
+async function send(text){text=(text||"").trim();if(!text||busyAi)return;const sc=$("#aisc").value,v=sc==="video"?(cur||lastCur):null;
+  chat.push({r:"u",t:text.slice(0,2000),at:Date.now()});$("#ait").value="";
+  if(!vids.length||(sc==="video"&&!v)){chat.push({r:"a",t:!vids.length?"先に視聴履歴（watch-history.json）を読み込んでください。":"先に動画を開いてください（グリッドの動画をクリック）。",sent:[]});save();renderChat();return}
+  busyAi=true;ctl=new AbortController();renderChat();const t0=Date.now();$("#aigo").textContent="中止";
+  const tm=setInterval(()=>st("考え中… "+Math.round((Date.now()-t0)/1000)+"秒"),500);st("考え中… 0秒");
+  try{const r=await callAI(text,sc,v,ctl.signal);chat.push(toMsg(r.raw,sc,v,r.vid))}
+  catch(e){chat.push(e.name==="AbortError"?{r:"a",t:"中止しました。",sent:[]}:{r:"a",t:"答えを取得できませんでした。",sent:[],spec:{queries:{},blocks:[{type:"error",title:"エラー",note:e.st===-2?e.message:reason(e)}]}})}
+  finally{clearInterval(tm);busyAi=false;$("#aigo").textContent="送信";st("");save();renderChat()}}
+/* ---- 引き継ぎ ---- */
+function handoff(){const us=chat.filter(m=>m.r==="u"),q=us.length?us[us.length-1].t:"",sc=$("#aisc").value,v=sc==="video"?(cur||lastCur):null;
+  const tr=chat.filter(m=>m.r==="u"||(m.r==="a"&&m.t)).slice(-7).map(m=>(m.r==="u"?"Q：":"A：")+m.t.slice(0,300)).join("\n");
+  return"【YouTube視聴履歴アーカイブからの引き継ぎ】\n"+(v?`対象動画：${vt(v)}\nhttps://www.youtube.com/watch?v=${v.id}\n`:(vids.length?"履歴の概要：\n"+agg()+"\n":""))+(tr?"\nこれまでのやり取り：\n"+tr+"\n":"")+"\n質問："+(q||"（ここに質問を書く）")}
+async function copyT(t){try{await navigator.clipboard.writeText(t);return true}catch(e){const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand("copy")}catch(e2){}a.remove();return ok}}
+/* ---- 重い処理の確認カード ---- */
+function confirmSum(ids){ids=ids.filter(id=>byId.has(id)).slice(0,20);if(!ids.length)return;const{model}=rdy(),box=document.createElement("div");box.className="cfm";
+  const draw=()=>{const lv=box.dataset.lv||"std",todo=ids.filter(id=>!cached(id,lv)),e=est(todo.map(id=>({id,lv})),2,model);
+    box.innerHTML=`<b>要約の確認</b><div>対象 ${ids.length}本（このレベルで未要約 ${todo.length}本）／APIリクエスト ${todo.length}回／予想 ${e?"約"+fmtDur(e.s)+(e.few?"（粗い目安）":""):"—"}</div><div class="row" style="margin-top:6px"><select class="cl">${LV.map(l=>`<option value="${l.k}"${l.k===lv?" selected":""}>${esc(l.n)}</option>`).join("")}</select><button class="pri cr"${todo.length?"":" disabled"}>実行</button><button class="cc">やめる</button></div><div class="cs note"></div>`;
+    box.querySelector(".cl").onchange=ev=>{box.dataset.lv=ev.target.value;draw()};box.querySelector(".cc").onclick=()=>{if(box._c)box._c.abort();box.remove()};
+    box.querySelector(".cr").onclick=()=>runSum(todo,lv,box)};
+  draw();$("#aim").appendChild(box);box.scrollIntoView({block:"nearest"})}
+async function runSum(ids,lv,box){const{key,model}=rdy(),s=box.querySelector(".cs");if(!key){s.textContent="APIキーが未設定です（動画の詳細パネル→Gemini設定）。";return}
+  const c=box._c=new AbortController(),q=[...ids];let ok=0,ng=0,last="";box.querySelectorAll("button,select").forEach(b=>{if(!b.classList.contains("cc"))b.disabled=true});
+  const w=async()=>{while(q.length&&!c.signal.aborted){const id=q.shift(),t0=Date.now();try{const text=await fetchSum(id,key,model,c.signal,lv);LS.set(sKey(id,lv),JSON.stringify({text,model,at:Date.now(),ms:Date.now()-t0,lv}));ok++}catch(e){if(e.name==="AbortError")return;ng++;last=reason(e);if(e.st===429){c.abort();q.length=0}}s.textContent=`進行 ${ok+ng}/${ids.length}（成功${ok}・失敗${ng}）${last?"・"+last:""}`}};
+  await Promise.all([w(),w()]);s.textContent=`完了：成功${ok}・失敗${ng}${last?"・"+last:""}`;box.querySelector(".cc").textContent="閉じる";if(typeof upd==="function")upd()}
+/* ---- イベント ---- */
+const setOpen=o=>{document.body.classList.toggle("aiopen",o);LS.set(OK,o?"1":"0");if(o){renderChat();updSc();$("#ait").focus()}};
+$("#aic").onclick=()=>setOpen(true);$("#aimin").onclick=()=>setOpen(false);
+$("#aiw").onclick=()=>{$("#aip").classList.toggle("wide");document.body.classList.toggle("aiw")};
+$("#aiclr").onclick=()=>{if(confirm("チャット履歴を消去します（ピン留めは残ります）。")){chat=[];save();renderChat()}};
+$("#aipin").onclick=()=>{chat.push({r:"a",t:"",sent:[],spec:{queries:{},blocks:[{type:"pinboard"}]}});save();renderChat()};
+$("#aisc").onchange=updSc;$("#aigo").onclick=()=>busyAi?ctl.abort():send($("#ait").value);
+$("#ait").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();send($("#ait").value)}});
+$("#aicp").onclick=async()=>st((await copyT(handoff()))?"質問文と文脈をコピーしました":"コピーできませんでした");
+$("#aigm").onclick=async()=>{const ok=await copyT(handoff());st(ok?"コピーしました。開いたGeminiに貼り付けてください":"コピーできませんでした");const a=document.createElement("a");a.href="https://gemini.google.com/app";a.target="_blank";a.rel="noopener";a.click()};
+$("#aim").addEventListener("click",e=>{const t=e.target.closest("[data-vid],[data-ask],[data-apply],[data-sw],[data-pinmsg],[data-pinopen],[data-pindel],[data-sumbulk]");if(!t)return;const d=t.dataset;
+  if(d.ask)return send(d.ask);
+  if(d.apply){try{st(doAct(JSON.parse(d.apply))||"")}catch(x){}return}
+  if(d.sumbulk)return confirmSum(d.sumbulk.split(",").filter(i=>IDR.test(i)));
+  if(d.vid){const v=byId.get(d.vid);if(v)openPanel(v);return}
+  if(d.sw){const[i,k]=d.sw.split("|"),m=chat[+i];if(m&&m.spec){const f=l=>l.forEach(b=>{if(["grid","list","ranking","carousel","timeline"].includes(b.type))b.type=k;if(b.children)f(b.children)});f(m.spec.blocks);save();renderChat()}return}
+  if(d.pinmsg){const m=chat[+d.pinmsg];const n=m&&prompt("ピン留めの名前","");if(n&&n.trim()){pins.push({n:n.trim().slice(0,40),spec:JSON.parse(JSON.stringify(m.spec)),at:Date.now()});savePins();st("ピン留めしました")}return}
+  if(d.pinopen!==undefined){const p=pins[+d.pinopen];if(p){chat.push({r:"a",t:"📌 "+p.n,sent:[],spec:JSON.parse(JSON.stringify(p.spec))});save();renderChat()}return}
+  if(d.pindel!==undefined){if(confirm("このピン留めを削除しますか？")){pins.splice(+d.pindel,1);savePins();renderChat()}}});
+$("#aim").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches("[role=button],.mc,.rw,.hero"))e.target.click()});
+const _op=openPanel;openPanel=function(v){lastCur=v;_op.apply(this,arguments);updSc()};
+window.GUI={register:(t,d)=>{if(/^\w+$/.test(t)&&d&&d.c&&d.h)REG[t]=d},blocks:()=>Object.keys(REG)};
+if(LS.get(OK)==="1")setOpen(true);
+})();
+</script>
+
 </body>
 </html>
