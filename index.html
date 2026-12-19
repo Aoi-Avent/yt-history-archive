@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YouTube視聴履歴アーカイブ</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https://i.ytimg.com data: blob:; connect-src https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<style>
+:root{--bg:#0f0f0f;--bg2:#1a1a1a;--bg3:#272727;--tx:#f1f1f1;--tx2:#aaa;--ac:#3ea6ff;--red:#f03;--bd:#303030}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:"Yu Gothic UI","Hiragino Sans",Roboto,system-ui,sans-serif;font-size:14px}
+header{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--bd);padding:10px 16px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.logo{font-weight:700;font-size:16px;white-space:nowrap}.logo b{color:var(--red)}
+#q{flex:1;min-width:180px;max-width:560px;background:#121212;border:1px solid var(--bd);border-radius:20px;color:var(--tx);padding:8px 16px;font-size:14px}
+select,button,.btn{background:var(--bg3);color:var(--tx);border:0;border-radius:18px;padding:8px 14px;font-size:13px;cursor:pointer;font-family:inherit}
+button:hover,.btn:hover{background:#3a3a3a}
+button.pri{background:var(--ac);color:#0a0a0a;font-weight:600}button.pri:hover{background:#6bbcff}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+#stats{color:var(--tx2);font-size:12px;margin-top:8px}
+#drop{margin:12vh auto;max-width:520px;text-align:center;border:2px dashed #444;border-radius:16px;padding:48px 24px}
+#drop h2{margin:0 0 8px;font-size:20px}#drop p{color:var(--tx2);line-height:1.7;margin:6px 0}
+body.over #drop{border-color:var(--ac);background:#14202b}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:24px 16px;padding:20px 16px}
+.card{cursor:pointer;min-width:0}
+.th{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:var(--bg2)}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.card:hover .th{border-radius:4px}
+.badge{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.8);border-radius:4px;padding:2px 6px;font-size:12px}
+.mus{position:absolute;left:6px;top:6px;background:var(--red);border-radius:4px;padding:1px 6px;font-size:11px}
+.ti{margin:10px 0 4px;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}
+.ti.na{color:var(--tx2);font-weight:400}
+.ch,.mt{color:var(--tx2);font-size:12.5px;line-height:1.5}
+.ch{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ch:hover{color:var(--tx)}
+#more{height:1px}
+#empty{display:none;text-align:center;color:var(--tx2);padding:80px 16px}
+#panel{position:fixed;top:0;right:0;bottom:0;width:min(520px,100%);background:var(--bg2);border-left:1px solid var(--bd);transform:translateX(100%);transition:transform .2s;z-index:40;overflow-y:auto;padding:16px}
+#panel.open{transform:none}
+#shade{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:30;display:none}#shade.on{display:block}
+#panel img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;background:var(--bg3)}
+#panel h2{font-size:17px;line-height:1.4;margin:12px 0 6px;word-break:break-all}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:10px 0;color:var(--tx2)}.kv b{color:var(--tx);font-weight:500}
+h3{font-size:14px;margin:20px 0 8px}
+#bars{display:flex;align-items:flex-end;gap:2px;height:90px;overflow-x:auto;padding-bottom:2px}
+#bars i{flex:1 0 5px;background:var(--ac);border-radius:2px 2px 0 0;min-height:1px}#bars i.z{background:var(--bg3)}
+.axis{display:flex;justify-content:space-between;color:var(--tx2);font-size:11px;margin-top:4px}
+a{color:var(--ac);text-decoration:none}a:hover{text-decoration:underline}
+details{background:var(--bg);border-radius:10px;padding:8px 12px;margin:8px 0}summary{cursor:pointer;color:var(--tx2)}
+label{display:block;margin:8px 0 2px;font-size:12px;color:var(--tx2)}
+input.f{width:100%;background:var(--bg2);border:1px solid var(--bd);border-radius:8px;color:var(--tx);padding:7px 10px}
+#sum{margin-top:12px;line-height:1.75;word-break:break-word}
+#sum ul{padding-left:20px;margin:6px 0}
+.err{background:#3a1a1a;border:1px solid #6b2a2a;border-radius:10px;padding:10px 12px;line-height:1.6}
+.note{color:var(--tx2);font-size:12px;margin-top:6px}
+.sel{position:absolute;left:6px;top:6px;z-index:2;width:22px;height:22px;accent-color:var(--ac);display:none;cursor:pointer}
+body.selmode .sel{display:block}body.selmode .mus{left:34px}
+.card.on .th{outline:3px solid var(--ac);outline-offset:-3px}
+#morebtn{display:block;margin:0 auto 100px}#morebtn[hidden]{display:none}
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:35;background:var(--bg3);border-top:1px solid var(--bd);padding:10px 16px;display:none}#bar.on{display:block}
+#bar label{display:inline;margin:0;color:var(--tx)}
+dialog{background:var(--bg2);color:var(--tx);border:1px solid var(--bd);border-radius:14px;width:min(760px,94vw);max-height:86vh;padding:16px}dialog::backdrop{background:rgba(0,0,0,.6)}
+#bp{margin:10px 0;line-height:1.7}#bp progress{width:100%}#bl details{margin:6px 0}
+@media(max-width:600px){#grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){#panel{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <div class="logo"><b>▶</b> 視聴履歴アーカイブ</div>
+    <input id="q" type="search" placeholder="タイトル・チャンネルで検索" aria-label="検索" disabled>
+    <select id="yr" aria-label="年" disabled><option value="">全期間</option></select>
+    <select id="mo" aria-label="月" disabled><option value="">全月</option></select>
+    <select id="so" aria-label="並び替え" disabled>
+      <option value="recent">最近見た順</option><option value="count">よく見た順</option><option value="old">古い順</option>
+    </select>
+    <label class="btn" style="margin:0;color:var(--tx)">JSONを選ぶ<input id="file" type="file" accept=".json,application/json" hidden></label>
+    <button id="reopen" hidden></button>
+    <button id="selbtn" disabled>選択モード</button>
+    <button id="listbtn">要約一覧</button>
+  </div>
+  <div id="stats"></div>
+</header>
+
+<div id="drop">
+  <h2>watch-history.json をここにドロップ</h2>
+  <p>Google Takeoutの視聴履歴JSONを読み込みます。<br>ファイルはこのブラウザ内でだけ処理し、外部へは送信しません。</p>
+  <p>右上の「JSONを選ぶ」からでも読み込めます。</p>
+</div>
+<div id="empty">条件に合う動画がありません。検索語や期間を変えてみてください。</div>
+<main id="grid" hidden></main>
+<div id="more"></div>
+<button id="morebtn" hidden></button>
+<div id="bar"><div class="row"><b id="bn"></b>
+  <label><input type="checkbox" id="skipdone" checked> 要約済み<span id="bdone">0</span>本を除く</label>
+  <span class="note" style="margin:0">並行数 <input id="conc" class="f" type="number" min="1" max="5" value="3" style="width:56px;display:inline-block"></span>
+  <button id="selall">絞り込み結果から選択（上限500）</button><button class="pri" id="runb">一括要約を開始</button><button id="clr">選択解除</button></div></div>
+<dialog id="bd"><div class="row" style="justify-content:space-between"><b>一括要約・要約一覧</b><button id="bclose">閉じる</button></div><div id="bp"></div><div id="bl"></div></dialog>
+
+<div id="shade"></div>
+<aside id="panel" aria-label="動画の詳細"></aside>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0"), fmtD=ms=>{const d=new Date(ms);return d.getFullYear()+"/"+pad(d.getMonth()+1)+"/"+pad(d.getDate())};
+const mkey=ms=>{const d=new Date(ms);return d.getFullYear()+"-"+pad(d.getMonth()+1)};
+const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){return false}}};
+let vids=[], view=[], shown=0, cur=null, skipped=0, chanCount=0, total=0;
+const CHUNK=48;
+
+/* ---------- 読み込み ---------- */
+function vid(url){
+  if(!url) return null;
+  try{const u=new URL(url);
+    if(u.hostname==="youtu.be") return u.pathname.slice(1)||null;
+    const v=u.searchParams.get("v"); if(v) return v;
+    const m=u.pathname.match(/^\/(?:shorts|live|embed)\/([\w-]{6,})/); if(m) return m[1];
+  }catch(e){}
+  return null;
+}
+async function load(file){
+  if(!file) return;
+  $("#stats").textContent="読み込み中…";
+  let data;
+  try{data=JSON.parse(await file.text())}catch(e){return fail("JSONとして読み込めませんでした。Takeoutの watch-history.json か確認してください。")}
+  if(!Array.isArray(data)) return fail("配列形式のJSONではありません。watch-history.json を選んでください。");
+  const map=new Map(), chans=new Set(); skipped=0; total=0;
+  for(const r of data){
+    const id=vid(r&&r.titleUrl); const ms=Date.parse(r&&r.time);
+    if(!id||isNaN(ms)){skipped++;continue}
+    let v=map.get(id);
+    if(!v){v={id,t:"",ch:"",cu:"",mus:0,n:0,first:ms,last:ms,m:{}};map.set(id,v)}
+    let t=String(r.title||"").replace(/を視聴しました$/,"").replace(/^Watched /,"").trim();
+    if(t&&!/^https?:\/\//i.test(t)&&!v.t) v.t=t;
+    const s=r.subtitles&&r.subtitles[0]; if(s&&s.name&&!v.ch){v.ch=s.name;v.cu=s.url||""}
+    if(r.header==="YouTube Music"||/music\.youtube\.com/.test(r.titleUrl)) v.mus++;
+    v.n++; total++; if(ms<v.first)v.first=ms; if(ms>v.last)v.last=ms;
+    const k=mkey(ms); v.m[k]=(v.m[k]||0)+1;
+  }
+  vids=[...map.values()]; byId=map;
+  const ym=new Set();
+  for(const v of vids){v.s=(v.t+"\n"+v.ch).toLowerCase();v.ks=Object.keys(v.m);v.ks.forEach(k=>ym.add(k));if(v.ch)chans.add(v.ch)}
+  chanCount=chans.size;
+  const yrs=[...new Set([...ym].map(k=>k.slice(0,4)))].sort().reverse();
+  $("#yr").innerHTML='<option value="">全期間</option>'+yrs.map(y=>`<option>${y}</option>`).join("");
+  $("#mo").innerHTML='<option value="">全月</option>'+Array.from({length:12},(_,i)=>`<option value="${pad(i+1)}">${i+1}月</option>`).join("");
+  ["#q","#yr","#mo","#so","#selbtn"].forEach(s=>$(s).disabled=false);
+  $("#drop").hidden=true; $("#grid").hidden=false;
+  apply();
+}
+function fail(msg){$("#stats").innerHTML='<span style="color:#ff8a8a">'+esc(msg)+'</span>'}
+
+/* ---------- 絞り込み・描画 ---------- */
+let inPeriod=null;
+function apply(){
+  const q=$("#q").value.trim().toLowerCase(), y=$("#yr").value, mo=$("#mo").value, so=$("#so").value;
+  const terms=q?q.split(/\s+/):[];
+  const cnt=v=>{if(!y&&!mo)return v.n;let c=0;for(const k of v.ks){if((!y||k.slice(0,4)===y)&&(!mo||k.slice(5)===mo))c+=v.m[k]}return c};
+  inPeriod=(y||mo)?new Map():null;
+  view=vids.filter(v=>{
+    if(terms.some(t=>!v.s.includes(t))) return false;
+    if(inPeriod){const c=cnt(v);if(!c)return false;inPeriod.set(v.id,c)}
+    return true;
+  });
+  const key={recent:(a,b)=>b.last-a.last,count:(a,b)=>b.n-a.n||b.last-a.last,old:(a,b)=>a.first-b.first}[so];
+  view.sort(key);
+  const first=vids.reduce((m,v)=>Math.min(m,v.first),Infinity), last=vids.reduce((m,v)=>Math.max(m,v.last),0);
+  $("#stats").textContent=`表示 ${view.length.toLocaleString()}本 / 全${vids.length.toLocaleString()}本・視聴${total.toLocaleString()}回・チャンネル${chanCount.toLocaleString()}件・${fmtD(first)}〜${fmtD(last)}`+(skipped?`・動画以外/日時不明 ${skipped.toLocaleString()}件は除外`:"");
+  $("#grid").innerHTML=""; shown=0; $("#empty").style.display=view.length?"none":"block";
+  scrollTo(0,0); more(); fill();
+}
+function card(v,i){
+  const na=!v.t, title=na?`（タイトル取得不可）${v.id}`:v.t;
+  const p=inPeriod?inPeriod.get(v.id):0;
+  return `<article class="card${sel.has(v.id)?" on":""}" data-i="${i}" tabindex="0">
+    <div class="th"><img loading="lazy" decoding="async" alt="" src="https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/hqdefault.jpg" onerror="this.style.visibility='hidden'">
+    <input type="checkbox" class="sel" aria-label="選択"${sel.has(v.id)?" checked":""}>${v.mus?'<span class="mus">Music</span>':""}<span class="badge">${v.n}回</span></div>
+    <div class="ti${na?" na":""}" title="${esc(title)}">${esc(title)}</div>
+    <a class="ch" data-ch="${esc(v.ch)}">${esc(v.ch||"チャンネル不明")}</a>
+    <div class="mt">最終視聴 ${fmtD(v.last)}${p&&p!==v.n?`・期間内${p}回`:""}</div></article>`;
+}
+function more(){
+  if(shown<view.length){
+    const end=Math.min(shown+CHUNK,view.length); let h="";
+    for(let i=shown;i<end;i++) h+=card(view[i],i);
+    $("#grid").insertAdjacentHTML("beforeend",h); shown=end;
+  }
+  const b=$("#morebtn"); b.hidden=shown>=view.length; b.textContent=`もっと表示（残り${(view.length-shown).toLocaleString()}本）`;
+}
+function fill(){let n=0;while(shown<view.length&&n++<40&&document.documentElement.scrollHeight-scrollY-innerHeight<1500)more()}
+let raf=0;const sched=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;fill()})};
+addEventListener("scroll",sched,{passive:true});addEventListener("resize",sched);
+new IntersectionObserver(es=>{if(es[0].isIntersecting)fill()},{rootMargin:"1200px"}).observe($("#more"));
+$("#morebtn").onclick=()=>{for(let i=0;i<4;i++)more()};
+
+/* ---------- イベント ---------- */
+let tmr; $("#q").addEventListener("input",()=>{clearTimeout(tmr);tmr=setTimeout(apply,200)});
+["#yr","#mo","#so"].forEach(s=>$(s).addEventListener("change",apply));
+$("#file").addEventListener("change",e=>load(e.target.files[0]));
+addEventListener("dragover",e=>{e.preventDefault();document.body.classList.add("over")});
+addEventListener("dragleave",e=>{if(!e.relatedTarget)document.body.classList.remove("over")});
+addEventListener("drop",e=>{e.preventDefault();document.body.classList.remove("over");
+  const it=e.dataTransfer.items&&e.dataTransfer.items[0];
+  if(it&&it.getAsFileSystemHandle)it.getAsFileSystemHandle().then(h=>h&&h.kind==="file"&&saveH(h)).catch(()=>{});
+  load(e.dataTransfer.files[0])});
+$("#grid").addEventListener("click",e=>{
+  const c=e.target.closest(".card"); if(!c) return;
+  const a=e.target.closest(".ch"); if(a){if(a.dataset.ch){$("#q").value=a.dataset.ch;apply()}return}
+  if(e.target.classList.contains("sel")||document.body.classList.contains("selmode")){toggle(view[+c.dataset.i]);return}
+  openPanel(view[+c.dataset.i]);
+});
+$("#grid").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.classList.contains("card"))openPanel(view[+e.target.dataset.i])});
+$("#shade").onclick=closePanel; addEventListener("keydown",e=>{if(e.key==="Escape")closePanel()});
+
+/* ---------- 詳細パネル ---------- */
+function openPanel(v){
+  cur=v; const na=!v.t, ytUrl="https://www.youtube.com/watch?v="+v.id;
+  const ks=Object.keys(v.m).sort(), a=ks[0].split("-").map(Number), b=ks[ks.length-1].split("-").map(Number);
+  const series=[]; let y=a[0],m=a[1],max=1;
+  while(y<b[0]||(y===b[0]&&m<=b[1])){const k=y+"-"+pad(m),c=v.m[k]||0;series.push([k,c]);max=Math.max(max,c);if(++m>12){m=1;y++}}
+  const bars=series.map(([k,c])=>`<i class="${c?"":"z"}" style="height:${c?Math.max(4,c/max*100):2}%" title="${k}：${c}回"></i>`).join("");
+  $("#panel").innerHTML=`<div class="row" style="justify-content:space-between"><b>動画の詳細</b><button id="x">閉じる</button></div>
+  <div style="margin-top:10px"><a href="${ytUrl}" target="_blank" rel="noopener"><img alt="" src="https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/hqdefault.jpg" onerror="this.style.visibility='hidden'"></a></div>
+  <h2>${esc(na?"（タイトル取得不可）":v.t)}</h2>
+  <div class="kv"><span>チャンネル</span><b>${/^https:\/\//.test(v.cu)?`<a href="${esc(v.cu)}" target="_blank" rel="noopener">${esc(v.ch)}</a>`:esc(v.ch||"不明")}</b>
+  <span>視聴回数</span><b>${v.n}回${v.mus?`（うちMusic ${v.mus}回）`:""}</b>
+  <span>初回視聴</span><b>${fmtD(v.first)}</b><span>最終視聴</span><b>${fmtD(v.last)}</b>
+  <span>動画ID</span><b>${esc(v.id)}</b></div>
+  <p><a href="${ytUrl}" target="_blank" rel="noopener">YouTubeで開く</a></p>
+  <h3>月ごとの視聴回数（最大 ${max}回/月）</h3>
+  <div id="bars">${bars}</div><div class="axis"><span>${series[0][0]}</span><span>${series[series.length-1][0]}</span></div>
+  <h3>AI要約</h3>
+  <button class="pri" id="go">要約する</button>
+  <details id="cfg"><summary>Gemini設定</summary>
+    <label for="key">APIキー（このブラウザのlocalStorageにだけ保存）</label><input class="f" id="key" type="password" autocomplete="off" value="${esc(LS.get("yta_key")||"")}">
+    <label for="mdl">モデル名</label><input class="f" id="mdl" value="${esc(LS.get("yta_model")||"gemini-3.5-flash-lite")}">
+  </details>
+  <div id="sum"></div><div id="hist"></div>`;
+  $("#x").onclick=closePanel; $("#go").onclick=()=>summarize(v,true);
+  $("#key").onchange=e=>LS.set("yta_key",e.target.value.trim()); $("#mdl").onchange=e=>LS.set("yta_model",e.target.value.trim());
+  const c=cached(v.id); if(c) showSum(v,c,true); drawHist(v);
+  $("#panel").classList.add("open"); $("#shade").classList.add("on"); $("#panel").scrollTop=0;
+}
+function closePanel(){$("#panel").classList.remove("open");$("#shade").classList.remove("on");cur=null}
+
+/* ---------- 要約 ---------- */
+const PROMPT="この動画を日本語で要約してください。出力は次の形式だけにしてください。\n1行目：動画の全体像を1文で。\n続けて、要点を3〜5個の箇条書きで。各項目の先頭に、該当する場面の [mm:ss] 形式のタイムスタンプを付けてください。\n前置きや見出しは不要です。動画の内容を確認できない場合は、その旨だけを伝えてください。";
+function cached(id){try{return JSON.parse(LS.get("yta_sum_"+id))}catch(e){return null}}
+function render(text,id){
+  let h=esc(text).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>"), out="", inList=false;
+  for(const line of h.split("\n")){
+    const li=line.match(/^\s*(?:[-*•]|\d+\.)\s+(.*)/);
+    if(li){if(!inList){out+="<ul>";inList=true}out+="<li>"+li[1]+"</li>"}
+    else{if(inList){out+="</ul>";inList=false}if(line.trim())out+="<p>"+line+"</p>"}
+  }
+  if(inList)out+="</ul>";
+  return out.replace(/\[?\b(\d{1,2}):(\d{2})(?::(\d{2}))?\b\]?/g,(s,a,b,c)=>{
+    const sec=c!==undefined?(+a*3600+ +b*60+ +c):(+a*60+ +b);
+    return `<a href="https://www.youtube.com/watch?v=${encodeURIComponent(id)}&t=${sec}s" target="_blank" rel="noopener">${s}</a>`});
+}
+function showSum(v,c,fromCache){
+  if(cur!==v) return;
+  $("#sum").innerHTML=render(c.text,v.id)+`<div class="note">${fromCache?"保存済みの要約を表示（APIは使っていません）":"要約を保存しました"}・モデル: ${esc(c.model)}${c.ms?`・所要${(c.ms/1000).toFixed(1)}秒`:""}・${new Date(c.at).toLocaleString("ja-JP")}</div>`;
+  $("#go").textContent="再要約する";
+}
+function showErr(v,msg){if(cur===v){$("#sum").innerHTML='<div class="err">'+msg+'</div>';$("#go").disabled=false}}
+async function summarize(v){
+  const key=($("#key").value||"").trim(), model=($("#mdl").value||"").trim()||"gemini-3.5-flash-lite";
+  LS.set("yta_key",key); LS.set("yta_model",model);
+  if(!key){$("#cfg").open=true;return showErr(v,"Gemini APIキーを入力してください。Google AI Studioで取得できます。キーはこのブラウザにだけ保存されます。")}
+  $("#go").disabled=true; const t0=Date.now();
+  const paint=()=>{if(cur===v)$("#sum").innerHTML=`<div class="note">処理中… ${Math.floor((Date.now()-t0)/1000)}秒（長い動画は1分以上かかることがあります）</div>`};
+  paint(); const tm=setInterval(paint,1000);
+  try{
+    const text=await fetchSum(v.id,key,model,new AbortController().signal);
+    const ms=Date.now()-t0, c={text,model,at:Date.now(),ms};
+    LS.set("yta_sum_"+v.id,JSON.stringify(c)); logAdd({id:v.id,ok:1,ms,model,at:c.at,n:1,src:"single"});
+    clearInterval(tm); showSum(v,c,false);
+  }catch(x){
+    const ms=Date.now()-t0; clearInterval(tm);
+    logAdd({id:v.id,ok:0,ms,model,st:x.st||0,msg:reason(x),at:Date.now(),n:1,src:"single"});
+    showErr(v,`<b>${x.st||"通信"}</b> ${esc(reason(x))}（${(ms/1000).toFixed(1)}秒）<div style="margin-top:6px">${esc(hint(x.st,v.id))}</div><div class="note">${esc(x.message)}</div><button id="rt1" style="margin-top:8px">再試行</button>`);
+    if(cur===v&&$("#rt1")) $("#rt1").onclick=()=>summarize(v);
+  }finally{clearInterval(tm);if(cur===v)$("#go").disabled=false;drawHist(v)}
+}
+
+/* ---------- 選択・一括要約 ---------- */
+let byId=new Map(), sel=new Set(), job=null;
+const isDone=id=>LS.get("yta_sum_"+id)!==null;
+function sync(){document.querySelectorAll("#grid .card").forEach(c=>{const on=sel.has(view[+c.dataset.i].id);c.classList.toggle("on",on);c.querySelector(".sel").checked=on})}
+function upd(){$("#bar").classList.toggle("on",sel.size>0);$("#bn").textContent=sel.size+"本選択中";$("#bdone").textContent=[...sel].filter(isDone).length}
+function toggle(v){sel.has(v.id)?sel.delete(v.id):sel.add(v.id);sync();upd()}
+$("#selbtn").onclick=()=>{const on=document.body.classList.toggle("selmode");$("#selbtn").textContent=on?"選択モード終了":"選択モード"};
+$("#selall").onclick=()=>{document.body.classList.add("selmode");view.slice(0,500).forEach(v=>sel.add(v.id));if(view.length>500)alert("上限500本のため、並び順の先頭500本を選択しました。");sync();upd()};
+$("#clr").onclick=()=>{sel.clear();sync();upd()};
+$("#conc").value=LS.get("yta_conc")||3;
+const sleep=(ms,sig)=>new Promise(r=>{const t=setTimeout(r,ms);sig.addEventListener("abort",()=>{clearTimeout(t);r()},{once:true})});
+async function fetchSum(id,key,model,signal){
+  let res,data;
+  try{res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:"POST",signal,headers:{"Content-Type":"application/json","x-goog-api-key":key},
+    body:JSON.stringify({contents:[{parts:[{file_data:{file_uri:"https://www.youtube.com/watch?v="+id,mime_type:"video/*"}},{text:PROMPT}]}]})});
+    data=await res.json().catch(()=>({}))}
+  catch(e){if(e.name==="AbortError")throw e;const x=new Error("通信に失敗しました");x.st=0;throw x}
+  if(!res.ok){const e=data.error||{},x=new Error(e.message||"エラー");x.st=res.status;const ri=(e.details||[]).find(d=>d.retryDelay);x.retry=ri?parseFloat(ri.retryDelay):0;throw x}
+  if(data.promptFeedback&&data.promptFeedback.blockReason){const x=new Error("安全性ブロック: "+data.promptFeedback.blockReason);x.st=-1;throw x}
+  const c=data.candidates&&data.candidates[0],t=c&&c.content&&c.content.parts?c.content.parts.map(p=>p.text||"").join("").trim():"";
+  if(!t){const x=new Error("要約テキストが空でした"+(c&&c.finishReason?"（"+c.finishReason+"）":""));x.st=-1;throw x}
+  return t;
+}
+const reason=x=>x.st===429?"429 無料枠の上限":x.st===400?"400 リクエスト拒否（非公開・限定公開・長すぎる動画、またはキー無効）":x.st===403?"403 アクセス拒否（動画側の制限、またはキーの権限）":x.st===404?"404 モデル名が不明":x.st>=500?x.st+" Google側の内部エラー":x.message;
+const ttl=id=>(byId.get(id)||{}).t||id;
+const logs=()=>{try{return JSON.parse(LS.get("yta_log")||"[]")}catch(e){return[]}};
+function logAdd(e){if(e.msg)e.msg=String(e.msg).slice(0,200);const a=logs();a.push(e);LS.set("yta_log",JSON.stringify(a.slice(-500)))}
+const rowHtml=(e,t)=>`<div class="note" style="${e.ok?"":"color:#ff9a9a"}">${e.ok?"✓ 成功":"✗ 失敗 "+(e.st||"通信")}・${(e.ms/1000).toFixed(1)}秒・${esc(e.model||"")}・${new Date(e.at).toLocaleString("ja-JP")}${e.n>1?`・試行${e.n}回`:""}${e.msg?"・"+esc(e.msg):""}${t?"・"+esc(ttl(e.id)):""}</div>`;
+function drawHist(v){
+  if(cur!==v||!$("#hist")) return;
+  const es=logs().filter(e=>e.id===v.id).slice(-5).reverse();
+  $("#hist").innerHTML=es.length?"<h3>処理履歴</h3>"+es.map(e=>rowHtml(e)).join(""):"";
+}
+function hint(st,id){
+  const v=byId.get(id)||{},o=[];
+  if(st===429)o.push("無料枠の上限です。1〜数分待つか翌日以降に。並行数を下げると起きにくくなります。");
+  else if(st===403)o.push("動画側の制限の可能性があります（年齢制限・非公開／限定公開・地域制限・埋め込み不可など）。ログアウトしたブラウザで再生できるか確認してください。他の動画もまとめて403になるなら、APIキーの権限や制限設定を確認してください。");
+  else if(st===400)o.push("非公開・限定公開・削除済み・年齢制限、または長すぎる動画の可能性があります。キーが無効でも400になります。");
+  else if(st===404)o.push("モデル名が見つかりません。設定のモデル名を確認してください。");
+  else if(st>=500)o.push("Google側の一時的な内部エラーです。動画の長さや形式（ライブ配信・プレミア公開・超長尺など）が原因のこともあります。時間をおいて再試行し、続く動画はスキップしてください。");
+  else if(st===-1)o.push("安全性ブロック、または空の応答です。別のモデルで試すか、スキップしてください。");
+  else o.push("通信状態を確認して再試行してください。");
+  if(!v.t)o.push("タイトルが取得できない動画は、削除・非公開の可能性が高いです。");
+  if(v.mus)o.push("YouTube Music由来の動画は、権利・地域の制限で失敗しやすい傾向があります。");
+  return o.join(" ");
+}
+function failedIds(){const m=new Map();logs().forEach(e=>m.set(e.id,e));return[...m.values()].filter(e=>!e.ok&&!isDone(e.id))}
+function failHtml(){
+  const f=failedIds(),L=logs(),c={};
+  L.forEach(e=>{const k=e.ok?"成功":(e.st||"通信");c[k]=(c[k]||0)+1});
+  return `<h3>処理ログ（直近${L.length}件）${L.length?"："+Object.entries(c).map(([k,n])=>k+"×"+n).join(" / "):""}</h3>`
+   +(f.length?`<div class="row"><b>失敗中 ${f.length}本</b><button class="pri" id="rtall">失敗分をすべて再試行</button></div>`
+     +f.slice(0,100).map(e=>`<details><summary>${esc(ttl(e.id))} <span class="note">${e.st||"通信"}・${new Date(e.at).toLocaleString("ja-JP")}</span></summary><div class="note">${esc(e.msg||"")}</div><div class="note">${esc(hint(e.st,e.id))}</div><button data-rt="${e.id}">この動画を再試行</button></details>`).join(""):"")
+   +(L.length?`<details><summary>処理履歴を見る（新しい順・最大100件）</summary>${L.slice(-100).reverse().map(e=>rowHtml(e,1)).join("")}</details><button id="exl">ログをJSONで保存</button>`:"");
+}
+function bindFail(){
+  const r=$("#rtall"); if(r) r.onclick=()=>runBatch({ids:failedIds().map(e=>e.id)});
+  document.querySelectorAll("[data-rt]").forEach(b=>b.onclick=()=>runBatch({ids:[b.dataset.rt],noConfirm:1}));
+  const x=$("#exl"); if(x) x.onclick=()=>dl("yt-summary-log-"+new Date().toISOString().slice(0,10)+".json","application/json",JSON.stringify(logs().map(e=>({...e,title:ttl(e.id)})),null,2));
+}
+function renderList(){renderList0();$("#bl").insertAdjacentHTML("afterbegin",failHtml());bindFail()}
+async function runBatch(o={}){
+  if(job) return alert("一括要約を実行中です。");
+  const key=(LS.get("yta_key")||"").trim(), model=(LS.get("yta_model")||"gemini-3.5-flash-lite").trim();
+  if(!key) return alert("APIキーが未設定です。動画の詳細パネルの「Gemini設定」で入力してください。");
+  const all=o.ids?[...o.ids]:[...sel], skipDone=o.ids?false:$("#skipdone").checked, ids=skipDone?all.filter(id=>!isDone(id)):all, skipped=all.length-ids.length;
+  if(!ids.length) return alert("要約する動画がありません（すべて要約済みです）。");
+  const conc=Math.min(5,Math.max(1,+$("#conc").value||3)); LS.set("yta_conc",conc);
+  if(!o.noConfirm&&!confirm(`${ids.length}本を要約します（無料枠の上限に注意）。\n並行数: ${conc} / モデル: ${model}`+(skipDone?`\n要約済み${skipped}本はスキップします。`:o.ids?"":"\n要約済みも再要約します（APIを消費します）。"))) return;
+  const ctl=new AbortController(); job={stop:false}; let ok=0,fail=0,i=0,note="",stopMsg="",c403=0,sumMs=0,T1=0; const fails=[],act=new Map(),T0=Date.now();
+  const sec=t=>Math.floor((Date.now()-t)/1000);
+  function prog(end){
+    const fin=skipped+ok+fail,left=all.length-fin,el=Math.floor(((T1||Date.now())-T0)/1000);
+    $("#bp").innerHTML=`<b>${fin}/${all.length}本完了</b>（成功${ok}・失敗${fail}・キャッシュ済みスキップ${skipped}${end&&left?`・未処理${left}`:""}）・全体 ${el}秒${end&&ok?`・成功分の平均 ${(sumMs/ok/1000).toFixed(1)}秒/本`:""}<progress max="${all.length}" value="${fin}"></progress>`
+      +(end?"":[...act].map(([id,t])=>`<div class="note">処理中… ${esc(ttl(id).slice(0,40))} ${sec(t)}秒</div>`).join(""))
+      +(note?`<div class="note">${esc(note)}</div>`:"")
+      +(fails.length?`<details open><summary>失敗 ${fails.length}本</summary>${fails.slice(0,30).map(([id,r])=>`<div class="note">${esc(ttl(id))}：${esc(r)}</div>`).join("")}<div class="note">対処のヒントは下の「失敗中」リストで動画ごとに確認できます。</div></details>`:"")
+      +(end?(fails.length?`<button class="pri" id="rtb">失敗${fails.length}本を再試行</button>`:""):'<button id="cx">キャンセル</button>');
+    const c=$("#cx"); if(c)c.onclick=()=>{job.stop=true;stopMsg="キャンセルしました。";note="キャンセル中…";ctl.abort();prog()};
+    const r=$("#rtb"); if(r)r.onclick=()=>runBatch({ids:fails.map(f=>f[0])});
+  }
+  async function one(id){
+    const t0=Date.now(); act.set(id,t0);
+    for(let a=0;;a++){
+      if(job.stop){act.delete(id);return}
+      try{const text=await fetchSum(id,key,model,ctl.signal),ms=Date.now()-t0,at=Date.now();
+        LS.set("yta_sum_"+id,JSON.stringify({text,model,at,ms}));logAdd({id,ok:1,ms,model,at,n:a+1,src:"batch"});ok++;sumMs+=ms;c403=0;act.delete(id);return}
+      catch(x){
+        if(x.name==="AbortError"){act.delete(id);return}
+        if(x.st===429&&a<3){const w=Math.min(90,Math.max(10,x.retry||15*2**a))+1;note=`429のため${w}秒待って再試行します（${a+1}/3）`;prog();await sleep(w*1000,ctl.signal);note="";continue}
+        if(x.st>=500&&a<2){await sleep(3000*(a+1),ctl.signal);continue}
+        fail++;fails.push([id,reason(x)]);act.delete(id);
+        logAdd({id,ok:0,ms:Date.now()-t0,model,st:x.st||0,msg:reason(x),n:a+1,at:Date.now(),src:"batch"});
+        c403=x.st===403?c403+1:0;
+        if(x.st===429){job.stop=true;stopMsg="無料枠の上限が続いたため停止しました。時間をおいて、失敗分を再試行してください（要約済みは自動でスキップされます）。"}
+        else if(x.st===404||x.st===400&&/API key/i.test(x.message)){job.stop=true;stopMsg="キーまたはモデル名の問題のため停止しました："+reason(x)}
+        else if(c403>=4){job.stop=true;stopMsg="403が4本連続したため停止しました。動画側の制限が続いている可能性もありますが、APIキーの権限・制限設定も確認してください。"}
+        return;
+      }
+    }
+  }
+  openList(); prog(); const tm=setInterval(()=>{if(!T1)prog()},1000);
+  await Promise.all(Array.from({length:conc},async()=>{while(!job.stop&&i<ids.length){await one(ids[i++]);prog()}}));
+  T1=Date.now(); clearInterval(tm); note=stopMsg||"完了しました。"; prog(true); renderList(); job=null; upd();
+}
+$("#runb").onclick=()=>runBatch();
+
+/* ---------- 要約一覧・エクスポート ---------- */
+function entries(){
+  const o=[];
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith("yta_sum_")){try{const c=JSON.parse(localStorage.getItem(k)),id=k.slice(8),v=byId.get(id);
+    o.push({id,url:"https://www.youtube.com/watch?v="+id,title:v&&v.t||"",channel:v&&v.ch||"",model:c.model,at:c.at,summary:c.text})}catch(e){}}}}catch(e){}
+  return o.sort((a,b)=>b.at-a.at);
+}
+function dl(name,mime,text){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function renderList0(){
+  const es=entries(), d=new Date().toISOString().slice(0,10);
+  $("#bl").innerHTML=`<h3>要約済み ${es.length}本</h3><div class="row"><button id="exj">JSONで保存</button><button id="exm">Markdownで保存</button></div>`
+   +es.map(e=>`<details><summary>${esc(e.title||e.id)} <span class="note">${esc(e.channel)}</span></summary>${render(e.summary,e.id)}<div class="note"><a href="${e.url}" target="_blank" rel="noopener">YouTubeで開く</a>・${esc(e.model||"")}・${new Date(e.at).toLocaleString("ja-JP")}</div></details>`).join("");
+  $("#exj").onclick=()=>dl(`yt-summaries-${d}.json`,"application/json",JSON.stringify(es,null,2));
+  $("#exm").onclick=()=>dl(`yt-summaries-${d}.md`,"text/markdown","# YouTube要約\n\n"+es.map(e=>`## [${e.title||e.id}](${e.url})\n\n- チャンネル: ${e.channel||"不明"}\n- 要約日時: ${new Date(e.at).toLocaleString("ja-JP")}（${e.model||""}）\n\n${e.summary}\n`).join("\n"));
+}
+function openList(){renderList();const b=$("#bd");if(!b.open)b.showModal()}
+$("#listbtn").onclick=()=>{$("#bp").innerHTML="";openList()};
+$("#bclose").onclick=()=>$("#bd").close();
+
+/* ---------- 前回のJSONを開く（File System Access API） ---------- */
+const FSA="showOpenFilePicker" in window;
+const idb=(mode,fn)=>new Promise((res,rej)=>{const r=indexedDB.open("yta",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onerror=()=>rej(r.error);
+  r.onsuccess=()=>{const db=r.result,tx=db.transaction("kv",mode),q=fn(tx.objectStore("kv"));tx.oncomplete=()=>{db.close();res(q&&q.result)};tx.onerror=()=>rej(tx.error)}});
+function showReopen(h){if(!h)return;const b=$("#reopen");b.hidden=false;b.textContent="前回のファイルを開く（"+h.name+"）"}
+const saveH=h=>idb("readwrite",s=>s.put(h,"h")).then(()=>showReopen(h),()=>{});
+if(FSA) idb("readonly",s=>s.get("h")).then(showReopen).catch(()=>{});
+$("#reopen").onclick=async()=>{
+  try{const h=await idb("readonly",s=>s.get("h"));if(!h)return;
+    if(await h.requestPermission({mode:"read"})!=="granted")return fail("ファイルへのアクセスが許可されませんでした。もう一度押して許可してください。");
+    load(await h.getFile());
+  }catch(e){fail("前回のファイルを開けませんでした（移動・削除された可能性があります）。「JSONを選ぶ」から選び直してください。")}};
+$("#file").parentElement.addEventListener("click",async e=>{
+  if(!FSA) return; e.preventDefault();
+  try{const [h]=await showOpenFilePicker({types:[{description:"JSON",accept:{"application/json":[".json"]}}]});saveH(h);load(await h.getFile())}
+  catch(err){if(err.name!=="AbortError")fail("ファイル選択に失敗しました。JSONを画面へドロップして読み込んでください。")}});
+</script>
+</body>
+</html>
