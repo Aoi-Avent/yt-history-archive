@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>YouTube視聴履歴アーカイブ</title>
+<title>視聴ログ</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://accounts.google.com; style-src 'unsafe-inline' https://accounts.google.com; img-src https://i.ytimg.com data: blob:; connect-src https://generativelanguage.googleapis.com https://www.googleapis.com https://accounts.google.com; frame-src https://accounts.google.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <style>
-:root{--bg:#0f0f0f;--bg2:#1a1a1a;--bg3:#272727;--tx:#f1f1f1;--tx2:#aaa;--ac:#3ea6ff;--red:#f03;--bd:#303030}
+:root{--bg:#0f0f0f;--bg2:#212121;--bg3:#272727;--tx:#f1f1f1;--tx2:#aaa;--ac:#3ea6ff;--ok:#2ba640;--red:#f00;--bd:rgba(255,255,255,.1)}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--tx);font-family:"Yu Gothic UI","Hiragino Sans",Roboto,system-ui,sans-serif;font-size:14px}
 header{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--bd);padding:10px 16px}
@@ -75,14 +75,14 @@ dialog h3{margin-top:14px}#csys label,#xd label{margin:6px 0}
 <body class="nodata">
 <header>
   <div class="hd1">
-    <div class="logo"><b>▶</b><span> 視聴履歴アーカイブ</span></div>
-    <div class="sbox"><input id="q" type="search" placeholder="タイトル・チャンネルで検索（/ で移動）" aria-label="検索" disabled><button id="qclr" hidden aria-label="検索語を消す">✕</button></div>
-    <div id="mn"><button id="mnb" class="ib" aria-haspopup="true" aria-expanded="false" aria-label="メニュー">⋯</button>
+    <div class="logo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v4.5h4.5"/><path d="M12 7.5V12l3 2"/><circle cx="12" cy="12" r="1.4" fill="#f00" stroke="none"/></svg><span>視聴ログ</span></div>
+    <div class="sbox"><input id="q" type="search" placeholder="タイトル・チャンネルで検索（/ で移動）" aria-label="検索" disabled><button id="qclr" hidden aria-label="検索語を消す"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <button id="sych" class="ib" aria-label="Drive同期の状態"></button><div id="mn"><button id="mnb" class="ib" aria-haspopup="true" aria-expanded="false" aria-label="メニュー"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor;stroke:none"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></button>
       <div id="mnp" hidden>
         <h5>読み込み</h5>
         <button class="pri drvgo">Driveから読み込む</button><label class="btn" style="margin:0">JSONファイルを選ぶ<input id="file" type="file" accept=".json,application/json" hidden></label><button id="drvcfg">Drive設定</button>
         <h5>整理・書き出し</h5>
-        <button id="plbtn">再生リストの読込・管理</button><button id="catbtn">AIカテゴリ分け</button><button id="listbtn">要約一覧</button><button id="xbtn">書き出し</button>
+        <button id="plbtn">再生リストの読込・管理</button><button id="catbtn">AIカテゴリ分け</button><button id="qbtn">全期間カテゴリ分け</button><button id="listbtn">要約一覧</button><button id="xbtn">書き出し</button>
         <h5>利用状況</h5>
         <button id="usagebtn" title="利用上限・利用状況">今日0本</button>
       </div></div>
@@ -171,6 +171,35 @@ dialog h3{margin-top:14px}#csys label,#xd label{margin:6px 0}
   <div id="cinfo" class="note"></div>
   <div class="row" style="margin-top:8px"><button class="pri" id="cgo">分類を開始</button><button id="cpv">カテゴリ一覧を見る</button></div>
   <div id="cp" style="margin-top:10px"></div>
+</dialog>
+<dialog id="qd" aria-label="全期間カテゴリ分け">
+  <div class="row" style="justify-content:space-between"><b>全期間カテゴリ分け（少しずつ進める）</b><button id="qclose">閉じる</button></div>
+  <div class="note">全動画を、無料枠を守りながら毎日少しずつ分類します。止めても、ブラウザを閉じても、続きから再開できます（進捗は分類結果そのものから数えます）。</div>
+  <label>分類する系統（複数選ぶと交互に進めます）</label><div id="qsys"></div>
+  <label for="qpace">1日のペース</label><select id="qpace"></select>
+  <details style="margin-top:8px"><summary>くわしく設定（上級者向け）</summary>
+    <label for="qbat">1回の呼び出しで分類する本数</label><select id="qbat"><option value="50">50本（いちばん正確）</option><option value="100">100本（回数が半分）</option><option value="150">150本（回数が3分の1）</option></select>
+    <div id="qbn" class="note"></div>
+    <label for="qord">進める順番</label><select id="qord"><option value="freq">よく見る動画から</option><option value="recent">最近見た動画から</option><option value="old">古い動画から</option></select>
+    <label for="qday">1日の呼び出し回数の上限</label><input type="number" id="qday" min="10" max="2000" step="10">
+    <div class="note">同じタイトル・同じチャンネルの動画は1本だけ送り、結果を共有します。分類済みの動画は送りません。</div>
+  </details>
+  <div id="qs" style="margin-top:10px"></div>
+  <div class="row" style="margin-top:8px"><button class="pri" id="qgo">今日の分を進める</button><button id="qstop" hidden>止める</button><button id="qexp">分類結果を書き出す</button></div>
+</dialog>
+<dialog id="sd" aria-label="Drive同期とバックアップ">
+  <div class="row" style="justify-content:space-between"><b>Drive同期・バックアップ</b><button id="sclose">閉じる</button></div>
+  <div class="note">要約・分類結果・チャット履歴・ピン留め・保存検索・再生リスト・設定・カテゴリ分けの進捗を、あなたのDriveの「視聴ログ同期」フォルダに自動で保存します。<b>APIキー（Gemini・YouTube）は同期しません</b>。新しい端末では端末ごとに入力してください。</div>
+  <label style="color:var(--tx);margin:10px 0"><input type="checkbox" id="syon"> Driveと自動同期する</label>
+  <div class="row"><button class="pri" id="sygo">今すぐ同期</button><button id="syexp">全データを書き出す</button><label class="btn" style="margin:0">書き出したファイルを読み込む<input id="syimp" type="file" accept=".json,application/json" hidden></label></div>
+  <div id="syst"></div>
+  <details><summary>うまくいかないとき（復旧手順）</summary><ol class="note" style="line-height:1.9;padding-left:20px">
+   <li>この端末のデータは同期では消えません。まず「全データを書き出す」で退避しておくと安心です。</li>
+   <li>表で「要対応」の種類があれば、「バックアップから復旧」を押します（Driveに残した直近5世代から、読める最新のものを使います）。</li>
+   <li>使えるバックアップがなければ「この端末で作り直す」を押します。壊れたDrive側のファイルも世代として残してから作り直します。</li>
+   <li>「競合」が出たら、この端末とDriveの内容を見比べて、使う方を選びます。選ばなかった方は直近の世代バックアップに残っています。</li>
+   <li>「Driveへの書き込み権限がありません」と出たら、Google Cloud Consoleの同意画面にdrive.fileスコープを追加し、再ログインして許可してください。</li>
+   <li>それでも直らない場合は、Driveの「視聴ログ同期」フォルダにある bak-○○.json が世代バックアップです。書き出しファイルは「読み込む」で戻せます。</li></ol></details>
 </dialog>
 <dialog id="xd" aria-label="書き出し">
   <div class="row" style="justify-content:space-between"><b>要約の書き出し</b><button id="xclose">閉じる</button></div>
@@ -560,7 +589,7 @@ $("#file").parentElement.addEventListener("click",async e=>{
   catch(err){if(err.name!=="AbortError")fail("ファイル選択に失敗しました。JSONを画面へドロップして読み込んでください。")}});
 
 /* ---------- Google Drive連携 ---------- */
-const CID="331082631376-i59ad9fm9uc6sshdfub4ndaptuoa8sti.apps.googleusercontent.com",SCOPE="https://www.googleapis.com/auth/drive.readonly",FK="yta_drive_folder",DAPI="https://www.googleapis.com/drive/v3/files",PREF=/^watch-history.*\.json$/i;
+const CID="331082631376-i59ad9fm9uc6sshdfub4ndaptuoa8sti.apps.googleusercontent.com",SCOPE="https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file",FK="yta_drive_folder",DAPI="https://www.googleapis.com/drive/v3/files",PREF=/^watch-history.*\.json$/i;
 let tok=null,tc=null,pend=null,dbusy=false;
 if(location.protocol!=="file:") addEventListener("load",()=>{const s=document.createElement("script");s.src="https://accounts.google.com/gsi/client";s.async=true;document.head.appendChild(s)});
 const sz=b=>{b=+b||0;return b>=1048576?(b/1048576).toFixed(1)+"MB":Math.max(1,Math.round(b/1024))+"KB"};
@@ -899,6 +928,165 @@ async function catRun(retry){
   if($("#catsys").value===sys)apply();else{$("#catsys").value=sys;catUi();apply()}
 }
 $("#cgo").onclick=()=>catRun();
+
+/* ---------- 4b. 全期間カテゴリ・再開できるキュー ---------- */
+const QK="yta_catq",PACE={100:"ゆっくり（1日100回）",200:"ふつう（1日200回）",500:"たっぷり（1日500回）"};
+let Q={v:1,sys:["std"],batch:50,order:"freq",daily:200,used:{},pause:0},qo=null,qjob=null,qmsg="";
+try{Object.assign(Q,JSON.parse(LS.get(QK)||"{}"))}catch(e){}
+const qsave=()=>LS.set(QK,JSON.stringify(Q)),qday=()=>new Date(Date.now()-8*36e5).toISOString().slice(0,10),qused=()=>Q.used[qday()]||0;
+const qwhen=t=>new Date(t).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
+function qOrder(){const k=Q.order+vids.length;if(qo&&qo.k===k)return qo;
+  const a=vids.filter(v=>v.t),f={freq:(x,y)=>(y.n-x.n)||(y.last-x.last),recent:(x,y)=>y.last-x.last,old:(x,y)=>x.last-y.last}[Q.order]||((x,y)=>0);
+  a.sort(f);const g=new Map();for(const v of a){const key=v.t+"|"+v.ch;if(!g.has(key))g.set(key,[]);g.get(key).push(v.id)}
+  return qo={k,list:[...g.values()],no:vids.length-a.length}}
+function qStat(s){const C=cc(s);let d=0,t=0;for(const g of qOrder().list)for(const id of g){t++;if(C[id]!==undefined)d++}return{d,t}}
+function qNext(r){if(r&&r<600)return Date.now()+r*1000+2000;const d=new Date();d.setUTCHours(8,0,0,0);if(+d<=Date.now())d.setUTCDate(d.getUTCDate()+1);return +d}
+function qRender(){
+  const day=qday();Q.used={[day]:Q.used[day]||0};let rem=0,h="";
+  for(const s of Object.keys(CATS)){const x=qStat(s);if(Q.sys.includes(s))rem+=x.t-x.d;
+    h+=`<div style="margin:6px 0">${esc(CATS[s].n)}系　${x.d.toLocaleString()} / ${x.t.toLocaleString()}本（${Math.floor(x.d/Math.max(1,x.t)*100)}%）<progress max="${Math.max(1,x.t)}" value="${x.d}" style="width:100%"></progress></div>`}
+  const left=Math.max(0,Q.daily-qused()),today=left*Q.batch,per=Q.daily*Q.batch,days=rem?(rem<=today?1:1+Math.ceil((rem-today)/per)):0;
+  let u=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);u+=k.length+(localStorage.getItem(k)||"").length}}catch(e){}
+  h+=`<div class="note" style="line-height:1.8">選んだ系統の残り <b>${rem.toLocaleString()}本</b>・今日あと <b>約${Math.min(rem,today).toLocaleString()}本</b>（あと${left}回／1日${Q.daily}回）・${rem?`全部終わるまで <b>約${days}日</b>（今日を含む）`:"<b>すべて完了</b>"}<br>全部で API呼び出し 約${Math.ceil(rem/Q.batch).toLocaleString()}回（${Q.batch}本ずつ）`
+   +(Date.now()<Q.pause?`<br>一時停止中：${qwhen(Q.pause)}以降に再開できます`:"")
+   +`<br>ブラウザの保存容量 約${(u/1e6).toFixed(1)}M文字を使用中（目安の上限 約5M）`+(u>4e6?`<br><b style="color:var(--ac)">容量が残りわずかです。先に「分類結果を書き出す」で退避し、不要な要約を整理してください。</b>`:"")+`</div>`;
+  if(qmsg)h+=`<div class="note" style="color:var(--tx)">${esc(qmsg)}</div>`;
+  $("#qs").innerHTML=h;$("#qgo").disabled=!!qjob;$("#qstop").hidden=!qjob;
+  const bn={50:"50本：いちばん正確。回数は多めです。",100:"100本：回数は半分。まれに取りこぼしが増えます（取りこぼした分は未分類のまま残り、次回また送ります）。",150:"150本：回数は3分の1。取りこぼしと分類のぶれが増えやすい設定です。"};$("#qbn").textContent=bn[Q.batch]||""}
+async function qRun(){
+  if(qjob)return;const{key,model}=rdy();qmsg="";
+  if(!key){qmsg="APIキーが未設定です。動画の詳細パネルの「Gemini設定」で入力してください。";return qRender()}
+  if(!Q.sys.length){qmsg="系統を1つ以上選んでください。";return qRender()}
+  if(Date.now()<Q.pause){qmsg=`429の制限中です。${qwhen(Q.pause)}以降に再開してください。`;return qRender()}
+  const left=Q.daily-qused();if(left<=0){qmsg="今日の上限に達しています。明日続きから再開できます。";return qRender()}
+  if(!confirm(`今日は最大${left}回（約${left*Q.batch}本）まで分類を進めます。\nモデル: ${model}\n上限に達するか429が出たら自動で止まります。続きますか？`))return;
+  const ctl=new AbortController();qjob={ctl};let fails=0;qRender();
+  try{while(!qjob.stop){
+    if(qused()>=Q.daily){qmsg="今日の上限に達したので止めました。明日の続きから再開できます。";break}
+    const st=Q.sys.map(s=>({s,...qStat(s)})).filter(x=>x.d<x.t).sort((a,b)=>a.d/a.t-b.d/b.t);
+    if(!st.length){qmsg="選んだ系統はすべて完了しました。";break}
+    const s=st[0].s,C=cc(s),pick=[],grp=[];
+    for(const g of qOrder().list){if(g.some(id=>C[id]===undefined)){const v=byId.get(g[0]);pick.push({id:g[0],t:v.t,ch:v.ch});grp.push(g);if(pick.length>=Q.batch)break}}
+    Q.used[qday()]=qused()+1;qsave();let out;
+    try{out=await catFetch(pick,s,key,model,ctl.signal)}catch(e){
+      if(e.name==="AbortError"){qmsg="止めました。ここまでの結果は保存済みです。";break}
+      if(e.st===429){Q.pause=qNext(e.retry);qsave();qmsg=`429（無料枠の上限）が出たため、すぐ止めました。${qwhen(Q.pause)}以降に「今日の分を進める」で続きから再開できます。`;break}
+      if(e.st===404||e.st===403||(e.st===400&&/API key/i.test(e.message))){qmsg="止めました："+reason(e);break}
+      if(++fails>=3){qmsg="失敗が続いたため止めました："+reason(e);break}
+      await sleep(3000*fails,ctl.signal);continue}
+    fails=0;pick.forEach((p,i)=>{if(out[p.id]!==undefined)for(const id of grp[i])C[id]=out[p.id]});
+    if(!csave(s)){qmsg="ブラウザの保存容量が上限のため止めました。「分類結果を書き出す」で退避してから、不要なデータを整理してください。";break}
+    qRender()}}
+  finally{qjob=null;qsave();qRender();catUi(1);apply()}}
+$("#qsys").innerHTML=Object.keys(CATS).map(k=>`<label style="color:var(--tx)"><input type="checkbox" value="${k}"${Q.sys.includes(k)?" checked":""}> ${CATS[k].n}系（${CATS[k].a.length}個）</label>`).join("");
+$("#qsys").onchange=()=>{Q.sys=[...document.querySelectorAll("#qsys input:checked")].map(x=>x.value);qsave();qRender()};
+const qdisp=()=>{const p=$("#qpace");p.innerHTML=Object.keys(PACE).map(k=>`<option value="${k}">${PACE[k]}</option>`).join("")+(PACE[Q.daily]?"":`<option value="${Q.daily}">カスタム（${Q.daily}回）</option>`);p.value=Q.daily;$("#qday").value=Q.daily;$("#qbat").value=Q.batch;$("#qord").value=Q.order};
+$("#qpace").onchange=()=>{Q.daily=+$("#qpace").value;qsave();qdisp();qRender()};
+$("#qday").onchange=()=>{Q.daily=Math.min(2000,Math.max(10,Math.round(+$("#qday").value)||200));qsave();qdisp();qRender()};
+$("#qbat").onchange=()=>{Q.batch=+$("#qbat").value;qsave();qRender()};
+$("#qord").onchange=()=>{Q.order=$("#qord").value;qsave();qRender()};
+$("#qbtn").onclick=()=>{qmsg="";qdisp();qRender();$("#qd").showModal()};$("#qclose").onclick=()=>$("#qd").close();
+$("#qgo").onclick=qRun;$("#qstop").onclick=()=>{if(qjob){qjob.stop=true;qjob.ctl.abort()}};
+$("#qexp").onclick=()=>dl("yt-category-"+new Date().toISOString().slice(0,10)+".json","application/json",JSON.stringify({v:1,queue:Q,cats:Object.fromEntries(Object.keys(CATS).map(k=>[k,cc(k)]))}));
+
+/* ---------- 6. Drive自動同期・データ管理 ---------- */
+const SV=1,SN="視聴ログ同期",SKY="yta_sync",DU="https://www.googleapis.com/upload/drive/v3/files",MIG={};/* MIG[旧版数]=items=>新items（将来の移行用） */
+const KD={settings:{n:"設定",re:/^yta_(lv|blv|model|conc|limits|drive_folder)$/},summaries:{n:"要約キャッシュ",re:/^yta_sum_/},
+ pl:{n:"再生リスト",k:"yta_pl"},pins:{n:"ピン留め",k:"yta_pins"},chat:{n:"チャット履歴",k:"yta_chat"},ss:{n:"保存検索",k:"yta_ss"},
+ log:{n:"処理ログ",k:"yta_log",auto:1},queue:{n:"カテゴリ分けキューの進捗",k:"yta_catq",auto:1}};
+for(const s in CATS)KD["cat_"+s]={n:"分類結果（"+CATS[s].n+"）",k:"yta_cat_"+s,map:1,auto:1,sys:s};
+let Sy={on:0,dev:Math.random().toString(36).slice(2,8),base:{},dirty:{},last:0,err:{},warn:{},conf:[],fid:"",state:"",msg:"",force:{},reload:0};
+try{Object.assign(Sy,JSON.parse(LS.get(SKY)||"{}"))}catch(e){}
+let syBusy=false,syApply=false,syT=0,syFiles=[];Sy.force={};Sy.state=Sy.on?"login":"";
+const sySave=()=>LS.set(SKY,JSON.stringify(Sy)),syTokOk=()=>!!(tok&&Date.now()<tok.exp-60000);
+{const si=Storage.prototype.setItem,ri=Storage.prototype.removeItem,mk=k=>{if(syApply||!Sy.on||typeof k!=="string")return;for(const n in KD){const d=KD[n];if(d.re?d.re.test(k):d.k===k){Sy.dirty[n]=1;syKick();break}}};
+ Storage.prototype.setItem=function(k,v){const r=si.call(this,k,v);if(this===localStorage)mk(k);return r};
+ Storage.prototype.removeItem=function(k){const r=ri.call(this,k);if(this===localStorage)mk(k);return r}}
+function syKick(){syUi();clearTimeout(syT);syT=setTimeout(()=>{sySave();if(Sy.on&&navigator.onLine&&syTokOk())syRun(false)},20000)}
+async function syS(t){try{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}catch(e){let h=2166136261;for(let i=0;i<t.length;i++)h=Math.imul(h^t.charCodeAt(i),16777619);return"f"+(h>>>0).toString(16)}}
+const syH=o=>syS(JSON.stringify(Object.keys(o).sort().map(k=>[k,o[k]])));
+function syGet(n){const d=KD[n];
+ if(d.re){const o={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&d.re.test(k))o[k]=localStorage.getItem(k)}return o}
+ const raw=LS.get(d.k);if(raw===null)return{};
+ if(d.map){try{const o=JSON.parse(raw);if(o&&typeof o==="object"&&!Array.isArray(o))return o}catch(e){}throw{msg:"端末側のデータが読めないため、上書き防止で同期を止めました"}}
+ return{v:raw}}
+function sySet(n,o){const d=KD[n];syApply=true;try{
+ if(d.re){for(const k in o)if(d.re.test(k)&&typeof o[k]==="string")localStorage.setItem(k,o[k])}
+ else if(d.map){localStorage.setItem(d.k,JSON.stringify(o));delete CC[d.sys]}
+ else if(typeof o.v==="string"){JSON.parse(o.v);localStorage.setItem(d.k,o.v)}
+ }finally{syApply=false}}
+function smerge(L,R,auto,rw){const out={...L},conf=[];let ch=0;for(const k in R){if(!(k in L)){out[k]=R[k];ch=1}else if(JSON.stringify(L[k])!==JSON.stringify(R[k])){if(rw){out[k]=R[k];ch=1}else if(!auto)conf.push({key:k,local:L[k],remote:R[k]})}}return{out,conf,ch}}
+async function dv(u,o,t){let r;try{r=await fetch(u,{...o,headers:{Authorization:"Bearer "+t,...(o&&o.headers)}})}catch(e){throw{code:"net"}}if(!r.ok)throw await apiErr(r);return r}
+async function dput(t,name,text,id){const b="yta"+Date.now().toString(36),meta=id?{}:{name,parents:[Sy.fid],mimeType:"application/json"};
+ const r=await dv(`${DU}${id?"/"+id:""}?uploadType=multipart&fields=id`,{method:id?"PATCH":"POST",headers:{"Content-Type":"multipart/related; boundary="+b},body:`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${text}\r\n--${b}--`},t);return(await r.json()).id}
+const dq=q=>DAPI+"?fields=files(id,name,modifiedTime)&pageSize=1000&q="+encodeURIComponent(q),dj={"Content-Type":"application/json"};
+async function syPush(n,M,t,man,f){
+ const txt=JSON.stringify({v:SV,kind:n,updated:Date.now(),dev:Sy.dev,items:M});
+ if(f){const ts=new Date().toISOString().replace(/[-:.]/g,"").slice(0,15);
+  await dv(`${DAPI}/${f.id}/copy?fields=id`,{method:"POST",headers:dj,body:JSON.stringify({name:`bak-${n}-${ts}.json`,parents:[Sy.fid]})},t);
+  for(const o of syFiles.filter(x=>x.name.startsWith(`bak-${n}-`)).sort((a,b)=>a.name<b.name?1:-1).slice(4))try{await dv(`${DAPI}/${o.id}`,{method:"DELETE"},t)}catch(e){}}
+ await dput(t,n+".json",txt,f&&f.id);man.files[n]={sha:await syH(M),size:txt.length,count:Object.keys(M).length,updated:Date.now()}}
+async function syRun(manual){
+ if(syBusy)return;if(!navigator.onLine){Sy.state="offline";return syUi()}
+ if(!manual&&!syTokOk()){Sy.state="login";return syUi()}
+ syBusy=true;Sy.msg="";syUi();let applied=0;
+ try{const t=await getToken();
+  if(!Sy.fid){const r=await(await dv(dq(`name='${SN}' and mimeType='application/vnd.google-apps.folder' and trashed=false`),{},t)).json();
+   Sy.fid=r.files[0]?r.files[0].id:(await(await dv(DAPI+"?fields=id",{method:"POST",headers:dj,body:JSON.stringify({name:SN,mimeType:"application/vnd.google-apps.folder"})},t)).json()).id}
+  const fl=syFiles=(await(await dv(dq(`'${Sy.fid}' in parents and trashed=false`),{},t)).json()).files,fb=n=>fl.find(f=>f.name===n),dl2=async f=>(await dv(`${DAPI}/${f.id}?alt=media`,{},t)).text();
+  let man={v:SV,files:{}};const mf=fb("manifest.json");if(mf)try{const m=JSON.parse(await dl2(mf));if(m&&m.files)man=m}catch(e){}
+  for(const n in KD){const d=KD[n];try{
+   const L=syGet(n),ls=await syH(L),f=fb(n+".json"),mk=man.files[n],fo=Sy.force[n];
+   if(!f||fo==="local"){if(Object.keys(L).length||f)await syPush(n,L,t,man,f);Sy.base[n]=ls;delete Sy.dirty[n];delete Sy.err[n];delete Sy.warn[n];continue}
+   const lc=ls!==Sy.base[n]||fo==="bak",rc=!mk||mk.sha!==Sy.base[n]||fo==="bak";
+   if(!lc&&!rc){delete Sy.dirty[n];continue}
+   let R=null;
+   if(fo==="bak"){for(const b of fl.filter(x=>x.name.startsWith(`bak-${n}-`)).sort((a,b)=>a.name<b.name?1:-1))try{const j=JSON.parse(await dl2(b));if(j&&j.v<=SV&&j.items&&typeof j.items==="object"){R=j.items;break}}catch(e){}
+    if(!R)throw{msg:"使えるバックアップ世代がありません。「この端末で作り直す」を使ってください"}}
+   else if(rc){let j;try{j=JSON.parse(await dl2(f))}catch(e){throw{msg:"Driveのファイルが壊れています"}}
+    if(!j||typeof j.v!=="number"||!j.items||typeof j.items!=="object"||Array.isArray(j.items))throw{msg:"Driveのファイルの形式が不正です"};
+    if(j.v>SV)throw{msg:"新しい版のデータです。アプリを更新してください（このデータには触れません）"};
+    R=j.items;for(let v=j.v;v<SV;v++)if(MIG[v])R=MIG[v](R);
+    if(mk&&mk.sha&&await syH(R)!==mk.sha)Sy.warn[n]=1;else delete Sy.warn[n]}
+   let M=L,cf=[];
+   if(R){const r=smerge(L,R,d.auto,rc&&!lc&&fo!=="bak");M=r.out;cf=r.conf;if(r.ch){sySet(n,M);applied=1;if(!d.map&&n!=="summaries")Sy.reload=1}}
+   const ms=await syH(M),rs=R?await syH(R):null;
+   if(!R||ms!==rs||fo==="bak")await syPush(n,M,t,man,f);else man.files[n]={sha:rs,size:0,count:Object.keys(R).length,updated:Date.now()};
+   Sy.conf=Sy.conf.filter(c=>c.kind!==n).concat(cf.filter(c=>JSON.stringify(c).length<2e5).slice(0,50).map(c=>({kind:n,...c})));
+   Sy.base[n]=ms;delete Sy.dirty[n];delete Sy.err[n]
+  }catch(e){if(e.code==="net"||e.st===401||e.st===403||e.st===429||e.st===404)throw e;Sy.err[n]=e.msg||(e.st?"Driveエラー "+e.st:String(e.message||e))}}
+  Sy.force={};await dput(t,"manifest.json",JSON.stringify({...man,updated:Date.now(),dev:Sy.dev}),mf&&mf.id);
+  Sy.last=Date.now();Sy.state=Object.keys(Sy.err).length?"err":"ok";
+ }catch(e){Sy.state="err";Sy.force={};if(e.st===404)Sy.fid="";
+  Sy.msg=e.code==="net"?"通信できませんでした。端末のデータは変わっていません。回復後に自動でやり直します。":e.st===403?"Driveへの書き込み権限がありません。Cloud Consoleの同意画面にdrive.fileスコープを追加し、再ログインして許可してください。":e.st===404?"同期フォルダが見つかりません。もう一度「今すぐ同期」を押すと作り直します。":(e.msg||(e.code?dmsg(e):String(e.message||e)))}
+ finally{syBusy=false;sySave();syUi();if(applied)try{catUi(1);apply()}catch(e){}}}
+function syLabel(){const p=Object.keys(Sy.dirty).length,t=n=>new Date(n).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"});
+ if(!Sy.on)return["","同期オフ"];if(syBusy)return["pend","同期中…"];if(!navigator.onLine)return["pend","オフライン・未同期"+p+"種類"];
+ if(Sy.state==="login")return["pend","要ログイン"+(p?"・未同期"+p:"")];if(Sy.state==="err"||Object.keys(Sy.err).length)return["err","同期エラー"];
+ return[p?"pend":"ok",p?"未同期"+p+"種類":"同期済み"+(Sy.last?" "+t(Sy.last):"")]}
+function syUi(){const[c,l]=syLabel(),b=$("#sych");b.className="ib "+c;b.title="Drive同期："+l;b.innerHTML='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 10a4 4 0 0 1 0 8H7z"/></svg><i></i><span class="sl">'+esc(l)+'</span>';
+ if(!$("#sd").open)return;$("#syon").checked=!!Sy.on;$("#sygo").disabled=syBusy;
+ let h=`<div style="margin:8px 0">状態：<b>${esc(l)}</b>${Sy.last?`・最終同期 ${esc(new Date(Sy.last).toLocaleString("ja-JP"))}`:""}${Sy.msg?`<div class="err" style="margin-top:6px">${esc(Sy.msg)}</div>`:""}${Sy.reload?`<div class="note">他の端末の変更を取り込みました。<button id="syrl">再読み込みして画面に反映</button></div>`:""}</div><table style="width:100%;border-collapse:collapse">`
+ +Object.keys(KD).map(n=>{const e=Sy.err[n],st=e?`<span style="color:var(--red)">要対応：${esc(e)}</span>`:Sy.dirty[n]||!Sy.base[n]?"未同期":"同期済み";
+  return`<tr><td style="padding:4px 8px 4px 0">${esc(KD[n].n)}</td><td>${st}${Sy.warn[n]?'<div class="note">チェックサム不一致を検出（内容は読めたため取り込み済み）</div>':""}</td><td>${e?`<button data-f="${n}:bak">バックアップから復旧</button> <button data-f="${n}:local">この端末で作り直す</button>`:""}</td></tr>`}).join("")+"</table>";
+ if(Sy.conf.length)h+=`<h3>競合 ${Sy.conf.length}件（両方残してあります。使う方を選んでください）</h3>`+Sy.conf.slice(0,20).map((c,i)=>`<details open><summary>${esc(KD[c.kind].n)}：${esc(String(c.key).slice(0,60))}</summary><div class="note">この端末：${esc(String(c.local).slice(0,160))}</div><div class="note">Drive：${esc(String(c.remote).slice(0,160))}</div><button data-c="${i}:l">この端末を使う</button> <button data-c="${i}:d">Driveを使う</button></details>`).join("");
+ $("#syst").innerHTML=h}
+$("#syst").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.id==="syrl")return location.reload();
+ if(b.dataset.f){const[n,m]=b.dataset.f.split(":");Sy.force={[n]:m};return syRun(true)}
+ if(b.dataset.c){const[i,w]=b.dataset.c.split(":"),c=Sy.conf[+i];if(!c)return;if(w==="d"){try{const L=syGet(c.kind);L[c.key]=c.remote;sySet(c.kind,L);Sy.dirty[c.kind]=1;Sy.reload=1}catch(x){Sy.msg="反映できませんでした："+(x.message||x.msg||"")}}Sy.conf.splice(+i,1);sySave();syUi();if(w==="d")syKick()}};
+$("#sych").onclick=()=>{$("#sd").showModal();syUi()};$("#sclose").onclick=()=>$("#sd").close();
+$("#syon").onchange=()=>{Sy.on=$("#syon").checked?1:0;Sy.state=Sy.on?"login":"";sySave();syUi();if(Sy.on)syRun(true)};
+$("#sygo").onclick=()=>{if(!Sy.on){Sy.on=1;sySave()}syRun(true)};
+$("#syexp").onclick=()=>{const k={};for(const n in KD)try{k[n]=syGet(n)}catch(e){}dl("yta-backup-"+new Date().toISOString().slice(0,10)+".json","application/json",JSON.stringify({app:"shicho-log",v:SV,kinds:k}))};
+$("#syimp").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;let ok=0,cf=0;
+ try{const j=JSON.parse(await f.text());if(!j||j.app!=="shicho-log"||typeof j.v!=="number"||j.v>SV||!j.kinds)throw{msg:"このアプリの書き出しファイルではない、または新しい版です"};
+  for(const n in j.kinds){if(!KD[n]||!j.kinds[n]||typeof j.kinds[n]!=="object")continue;const L=syGet(n),r=smerge(L,j.kinds[n],KD[n].auto,false);
+   if(r.ch){sySet(n,r.out);Sy.dirty[n]=1;ok++;if(!KD[n].map&&n!=="summaries")Sy.reload=1}Sy.conf=Sy.conf.concat(r.conf.filter(c=>JSON.stringify(c).length<2e5).slice(0,50).map(c=>({kind:n,...c}))),cf+=r.conf.length}
+  Sy.msg=`読み込みました：${ok}種類を取り込み、競合${cf}件（端末のデータは消していません）`;try{catUi(1);apply()}catch(x){}}
+ catch(x){Sy.msg="読み込めませんでした："+(x.msg||x.message)}sySave();syUi();if(Sy.on)syKick()};
+addEventListener("online",()=>{if(Sy.on)syRun(false);syUi()});addEventListener("offline",syUi);
+setInterval(()=>{if(Sy.on&&!syBusy&&navigator.onLine&&syTokOk()&&(Object.keys(Sy.dirty).length||Date.now()-Sy.last>6e5))syRun(false)},6e4);
+syUi();
 
 /* ---------- 5. 書き出し ---------- */
 const LVI=l=>LV.findIndex(x=>x.k===l);
@@ -1268,12 +1456,12 @@ function refresh(){
   document.querySelectorAll(".hd2 select").forEach(e=>e.classList.toggle("on",on(e)&&e.id!=="catsys"));
   $("#selbtn").classList.toggle("on",document.body.classList.contains("selmode"));
   let h="";const q=$("#q").value.trim();
-  if(q)h+=`<span class="fc">「${esc(q)}」<button data-c="q" aria-label="解除">✕</button></span>`;
-  CK.forEach(([s,f])=>{const e=$(s);if(on(e))h+=`<span class="fc">${esc(f(e.value,e))}<button data-c="${s}" aria-label="解除">✕</button></span>`});
+  if(q)h+=`<span class="fc">「${esc(q)}」<button data-c="q" aria-label="解除"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>`;
+  CK.forEach(([s,f])=>{const e=$(s);if(on(e))h+=`<span class="fc">${esc(f(e.value,e))}<button data-c="${s}" aria-label="解除"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>`});
   if(anyF())h+=`<span class="chip2 lnk" data-c="all" role="button" tabindex="0">すべて解除</span>`;
   $("#act").innerHTML=h;
   $("#svbtn").innerHTML=anyF()?`<span class="chip2 lnk" data-sv="1" role="button" tabindex="0">この条件を保存</span>`:"";
-  $("#ssrow").innerHTML=ss.map((x,i)=>`<span class="chip2" data-ss="${i}" role="button" tabindex="0">${esc(x.n)}<button data-sd="${i}" aria-label="削除">✕</button></span>`).join("");
+  $("#ssrow").innerHTML=ss.map((x,i)=>`<span class="chip2" data-ss="${i}" role="button" tabindex="0">${esc(x.n)}<button data-sd="${i}" aria-label="削除"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>`).join("");
 }
 $("#hd3").addEventListener("click",e=>{const c=e.target.closest("[data-c]");if(c){const k=c.dataset.c;if(k==="all")clearAll();else if(k==="q"){$("#q").value="";apply()}else{const el=$(k);el.value="";fire(el)}return}
   if(e.target.closest("[data-sv]")){const x=snap(),d=[x.q,x.yr&&x.yr+"年",x.mo&&+x.mo+"月"].filter(Boolean).join(" ")||"保存した検索",n=prompt("保存する名前",d);if(n&&n.trim()){ss.push(Object.assign(x,{n:n.trim().slice(0,30)}));ss=ss.slice(-12);LS.set(SK,JSON.stringify(ss))||alert("保存できませんでした（保存容量の上限）");refresh()}}});
@@ -1295,5 +1483,31 @@ new MutationObserver(bh).observe($("#bar"),{attributes:true});new ResizeObserver
 refresh();
 })();
 </script>
+<style id="yt-theme">
+html,body{font-family:Roboto,"Noto Sans JP","Yu Gothic UI","Hiragino Sans",Meiryo,Arial,sans-serif}
+#stats,.mt,.badge,.kv,#cinfo,#qs,.axis,progress{font-variant-numeric:tabular-nums}
+*{scrollbar-color:#717171 transparent}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle;flex:none}
+.logo{display:flex;align-items:center;gap:8px;font-weight:500}.logo .ic{width:26px;height:26px}
+header{background:rgba(15,15,15,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--bd)}
+#q{background:#121212;border:1px solid #303030;border-radius:40px;padding:9px 18px;transition:border-color .15s}#q:focus{outline:0;border-color:#1c62b9}
+select,button,.btn{position:relative;overflow:hidden;font-weight:500;transition:background-color .15s,color .15s;-webkit-tap-highlight-color:transparent}
+button:hover,.btn:hover,select:hover{background:#3f3f3f}button:active{background:#4a4a4a}
+button.pri{background:#f1f1f1;color:#0f0f0f}button.pri:hover{background:#d9d9d9}
+.hd2 button.on,.chip.on{background:#f1f1f1;color:#0f0f0f;border-color:#f1f1f1;font-weight:500}.hd2 button.on:hover,.chip.on:hover{background:#d9d9d9}
+.fc,.chip2{background:#272727;border:0;color:var(--tx)}
+progress{accent-color:var(--red)}#bars i{background:var(--red)}#bars i.z{background:var(--bg3)}
+.th{background:linear-gradient(90deg,#212121 25%,#2c2c2c 37%,#212121 63%);background-size:400% 100%;animation:sk 1.4s ease 6;transition:border-radius .2s}
+@keyframes sk{from{background-position:100% 50%}to{background-position:0 50%}}
+#panel{transition:transform .28s cubic-bezier(.05,.7,.1,1)}#shade.on{animation:fi .2s}
+dialog[open]{animation:dg .22s cubic-bezier(.05,.7,.1,1)}dialog[open]::backdrop{animation:fi .2s}
+@keyframes fi{from{opacity:0}}@keyframes dg{from{opacity:0;transform:translateY(16px)}}
+.ripple{position:absolute;border-radius:50%;background:rgba(255,255,255,.28);pointer-events:none;transform:scale(0);animation:rp .55s ease-out forwards}
+button.pri .ripple,.chip.on .ripple,.hd2 button.on .ripple{background:rgba(0,0,0,.2)}@keyframes rp{to{transform:scale(1);opacity:0}}
+body.over #drop{background:#1a1a1a;border-color:#f1f1f1}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#sych{display:inline-flex;align-items:center;gap:6px;padding:8px 12px}#sych i{width:8px;height:8px;border-radius:50%;background:#717171}#sych.ok i{background:var(--ok)}#sych.pend i{background:#f9ab00}#sych.err i{background:var(--red)}@media(max-width:600px){#sych .sl{display:none}}
+</style>
+<script>document.addEventListener("pointerdown",e=>{const b=e.target.closest&&e.target.closest("button,.btn");if(!b||b.disabled)return;const r=b.getBoundingClientRect(),d=Math.max(r.width,r.height)*2,p=document.createElement("span");p.className="ripple";p.style.cssText=`width:${d}px;height:${d}px;left:${e.clientX-r.left-d/2}px;top:${e.clientY-r.top-d/2}px`;b.appendChild(p);setTimeout(()=>p.remove(),600)});</script>
 </body>
 </html>
