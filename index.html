@@ -84,7 +84,7 @@ dialog h3{margin-top:14px}#csys label,#xd label{margin:6px 0}
         <h5>整理・書き出し</h5>
         <button id="plbtn">再生リストの読込・管理</button><button id="catbtn">AIカテゴリ分け</button><button id="listbtn">要約一覧</button><button id="xbtn">書き出し</button>
         <h5>利用状況</h5>
-        <button id="usagebtn" title="利用上限・利用状況">📊 今日0本</button>
+        <button id="usagebtn" title="利用上限・利用状況">今日0本</button>
       </div></div>
   </div>
   <div class="hd2" id="chips">
@@ -96,7 +96,7 @@ dialog h3{margin-top:14px}#csys label,#xd label{margin:6px 0}
     <select id="so" aria-label="並び替え" disabled>
       <option value="recent">最近見た順</option><option value="count">よく見た順</option><option value="old">古い順</option><option value="pl">再生リストの並び</option>
     </select>
-    <button id="selbtn" disabled>☑ 選択</button>
+    <button id="selbtn" disabled>選択</button>
   </div>
   <div class="hd3" id="hd3"><b id="cnt"></b><span id="act"></span><span id="svbtn"></span></div>
   <div id="ssrow"></div>
@@ -683,7 +683,7 @@ function usageRec(st,um,kind){
 }
 function usageUi(){
   const r=uget()[today()]||{},n=logs().filter(e=>e.ok&&fmtD(e.at)===fmtD(Date.now())).length,t=r.tok||0,l=(r.e429||[]).slice(-1)[0],hot=l&&Date.now()-l<36e5,b=$("#usagebtn");
-  b.textContent=`📊 今日${n}本・${t?"≈"+(t>=1e5?Math.round(t/1000)+"k":t.toLocaleString())+"tok":"tok —"}・`+(hot?"直近429あり "+new Date(l).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"}):"直近429なし");
+  b.textContent=`今日${n}本・${t?"≈"+(t>=1e5?Math.round(t/1000)+"k":t.toLocaleString())+"tok":"tok —"}・`+(hot?"直近429あり "+new Date(l).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"}):"直近429なし");
   b.style.color=hot?"#ff9a9a":"";if($("#ud").open)usageDetail();
 }
 function usageDetail(){
@@ -827,7 +827,7 @@ for(const k in CATS)CATS[k].a=CATS[k].c.split(",");
 const CC={},CMAX=2000,CB=50;
 const cc=s=>CC[s]||(CC[s]=(()=>{try{return JSON.parse(LS.get("yta_cat_"+s)||"{}")}catch(e){return{}}})());
 const csave=s=>LS.set("yta_cat_"+s,JSON.stringify(cc(s)));
-function catTag(v){const s=$("#catsys").value;if(!s)return"";const c=cc(s)[v.id];return c===undefined?"":`<div class="note">🏷 ${esc(CATS[s].a[c]||"?")}</div>`}
+function catTag(v){const s=$("#catsys").value;if(!s)return"";const c=cc(s)[v.id];return c===undefined?"":`<div class="note">${esc(CATS[s].a[c]||"?")}</div>`}
 function catUi(keep){
   const s=$("#catsys").value,cs=$("#catsel");if(!s){cs.hidden=true;cs.value="";return}
   const C=cc(s),cnt={};let un=0;for(const v of plPool()){const c=C[v.id];if(c===undefined)un++;else cnt[c]=(cnt[c]||0)+1}
@@ -983,10 +983,10 @@ body.aiopen #aip{display:flex}body.aiopen #aic{display:none}
 .tb{margin-top:6px}.tb .chip{font-size:11px}
 .cfm{margin:10px 12px;background:var(--bg3);border:1px solid var(--ac);border-radius:12px;padding:10px 12px;line-height:1.7;font-size:13px}
 </style>
-<button id="aic" title="AIチャットを開く" aria-label="AIチャットを開く">💬</button>
+<button id="aic" title="AIチャットを開く" aria-label="AIチャットを開く">AI</button>
 <aside id="aip" aria-label="AIチャット">
-  <div id="aih"><div class="row" style="justify-content:space-between"><b>💬 AIチャット</b>
-    <span class="row" style="gap:4px"><button id="aipin" title="ピン留めボード">📌</button><button id="aiw" title="広げる／戻す">⇔</button><button id="aiclr" title="会話を消去">🗑</button><button id="aimin" title="小さくする">－</button></span></div>
+  <div id="aih"><div class="row" style="justify-content:space-between"><b>AIチャット</b>
+    <span class="row" style="gap:4px"><button id="aipin" title="ピン留めボード">ピン</button><button id="aiw" title="広げる／戻す">⇔</button><button id="aiclr" title="会話を消去">消去</button><button id="aimin" title="小さくする">－</button></span></div>
     <div class="row" style="margin-top:6px;gap:6px"><select id="aisc" aria-label="質問の範囲"><option value="all">履歴全体について</option><option value="video">開いている動画について</option></select>
     <button id="aicp" title="質問と文脈をコピー">質問文をコピー</button><button id="aigm" title="コピーしてGeminiを開く">Geminiで開く</button></div>
     <div class="note" id="aiscv"></div></div>
@@ -1069,7 +1069,7 @@ const REG={
 REG.pinboard={c:(b,o)=>o,h:()=>pinsHtml()};
 function cleanBlock(b,qs,d){if(!b||typeof b!=="object"||!Object.prototype.hasOwnProperty.call(REG,b.type))return null;try{return REG[b.type].c(b,{type:b.type},qs,d||0)}catch(e){return null}}
 function blocksHtml(l,x){return(l||[]).map(b=>{try{return REG[b.type].h(b,x)}catch(e){return""}}).join("")}
-function pinsHtml(){return`<div class="bk"><h4>📌 ピン留めボード</h4>${pins.length?pins.map((p,i)=>`<div class="rw"><div class="rt"><b>${esc(p.n)}</b><div class="mch">${new Date(p.at).toLocaleDateString("ja-JP")}</div></div>${chip("開く",`data-pinopen="${i}"`)}${chip("削除",`data-pindel="${i}"`)}</div>`).join(""):'<div class="note">まだありません。結果の下の「ピン留め」で保存できます。</div>'}</div>`}
+function pinsHtml(){return`<div class="bk"><h4>ピン ピン留めボード</h4>${pins.length?pins.map((p,i)=>`<div class="rw"><div class="rt"><b>${esc(p.n)}</b><div class="mch">${new Date(p.at).toLocaleDateString("ja-JP")}</div></div>${chip("開く",`data-pinopen="${i}"`)}${chip("削除",`data-pindel="${i}"`)}</div>`).join(""):'<div class="note">まだありません。結果の下の「ピン留め」で保存できます。</div>'}</div>`}
 /* ---- アクション（決められた動詞のみ） ---- */
 const OPEN={cat:"#catbtn",export:"#xbtn",usage:"#usagebtn",list:"#listbtn",playlist:"#plbtn"};
 function cleanAct(a){if(!a||typeof a!=="object")return null;
@@ -1131,9 +1131,9 @@ function footH(m,x){const sc=m.sc==="video"?"開いている動画："+esc(m.scT
   return`<details class="ft"><summary>根拠フッター</summary><div>範囲：${sc}</div><div>AIへ送った情報：${(m.sent||[]).map(esc).join("、")||"—"}</div>${x.log.length?`<div>この画面の表示条件（アプリが端末内で集計）：</div><ul>${x.log.map(l=>`<li>${esc(l.d)} → ${l.n.toLocaleString()}本${l.m?`（${l.m}本表示）`:""}</li>`).join("")}</ul>`:""}<div>全履歴そのものは送っていません。AIの文章は集計の範囲での推測を含みます。</div></details>`}
 function msgH(m,i){if(m.r==="u")return`<div class="am u"><div class="bub">${esc(m.t)}</div></div>`;
   const x={log:[],qs:m.spec?m.spec.queries:{}};let h=`<div class="am a">${m.t?`<div class="bub">${esc(m.t).replace(/\n/g,"<br>")}</div>`:""}`;
-  if(m.did&&m.did.length)h+=`<div class="note">🔧 ${m.did.map(esc).join("、")}</div>`;
+  if(m.did&&m.did.length)h+=`<div class="note">${m.did.map(esc).join("、")}</div>`;
   if(m.spec){h+=blocksHtml(m.spec.blocks,x);const has=m.spec.blocks.some(b=>["grid","list","ranking","carousel","timeline"].includes(b.type));
-    h+=`<div class="tb">${has?"同じ条件を："+[["grid","グリッド"],["list","リスト"],["ranking","ランキング"],["carousel","棚"],["timeline","年表"]].map(([k,l])=>chip(l,`data-sw="${i}|${k}"`)).join(""):""}${chip("📌 ピン留め",`data-pinmsg="${i}"`)}</div>`}
+    h+=`<div class="tb">${has?"同じ条件を："+[["grid","グリッド"],["list","リスト"],["ranking","ランキング"],["carousel","棚"],["timeline","年表"]].map(([k,l])=>chip(l,`data-sw="${i}|${k}"`)).join(""):""}${chip("ピン ピン留め",`data-pinmsg="${i}"`)}</div>`}
   return h+footH(m,x)+"</div>"}
 const EX=["2024年の夏に何見てた？","よく見たチャンネルをランキングで","再生回数順に並べ替えて","月ごとの視聴数の推移は？"];
 function renderChat(){const el=$("#aim");el.innerHTML=chat.length?chat.map(msgH).join(""):`<div class="am a"><div class="bub">履歴について何でも聞いてください。画面の絞り込みや並べ替えも、言葉で頼めます。</div>${EX.map(e=>chip(e,`data-ask="${esc(e)}"`)).join("")}</div>`;el.scrollTop=el.scrollHeight}
@@ -1181,7 +1181,7 @@ $("#aim").addEventListener("click",e=>{const t=e.target.closest("[data-vid],[dat
   if(d.vid){const v=byId.get(d.vid);if(v)openPanel(v);return}
   if(d.sw){const[i,k]=d.sw.split("|"),m=chat[+i];if(m&&m.spec){const f=l=>l.forEach(b=>{if(["grid","list","ranking","carousel","timeline"].includes(b.type))b.type=k;if(b.children)f(b.children)});f(m.spec.blocks);save();renderChat()}return}
   if(d.pinmsg){const m=chat[+d.pinmsg];const n=m&&prompt("ピン留めの名前","");if(n&&n.trim()){pins.push({n:n.trim().slice(0,40),spec:JSON.parse(JSON.stringify(m.spec)),at:Date.now()});savePins();st("ピン留めしました")}return}
-  if(d.pinopen!==undefined){const p=pins[+d.pinopen];if(p){chat.push({r:"a",t:"📌 "+p.n,sent:[],spec:JSON.parse(JSON.stringify(p.spec))});save();renderChat()}return}
+  if(d.pinopen!==undefined){const p=pins[+d.pinopen];if(p){chat.push({r:"a",t:p.n,sent:[],spec:JSON.parse(JSON.stringify(p.spec))});save();renderChat()}return}
   if(d.pindel!==undefined){if(confirm("このピン留めを削除しますか？")){pins.splice(+d.pindel,1);savePins();renderChat()}}});
 $("#aim").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches("[role=button],.mc,.rw,.hero"))e.target.click()});
 const _op=openPanel;openPanel=function(v){lastCur=v;_op.apply(this,arguments);updSc()};
@@ -1197,7 +1197,7 @@ select,button,.btn{min-height:36px}.note{font-size:13px}
 header{padding:8px 12px 0}
 .hd1{display:flex;gap:10px;align-items:center}
 .logo span{display:inline}
-.sbox{position:relative;flex:1;max-width:720px}.sbox::before{content:"🔍";position:absolute;left:15px;top:50%;transform:translateY(-50%);font-size:14px;opacity:.7;pointer-events:none}
+.sbox{position:relative;flex:1;max-width:720px}.sbox::before{content:"";position:absolute;left:15px;top:50%;transform:translateY(-50%);font-size:14px;opacity:.7;pointer-events:none}
 #q{width:100%;max-width:none;height:46px;padding:0 44px 0 42px;border-radius:23px;font-size:16px}#q:focus{border-color:var(--ac);outline:0}
 #qclr{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:36px;height:36px;padding:0;border-radius:50%;background:transparent}
 .ib{width:42px;height:42px;padding:0;border-radius:50%;font-size:20px}
@@ -1272,8 +1272,8 @@ function refresh(){
   CK.forEach(([s,f])=>{const e=$(s);if(on(e))h+=`<span class="fc">${esc(f(e.value,e))}<button data-c="${s}" aria-label="解除">✕</button></span>`});
   if(anyF())h+=`<span class="chip2 lnk" data-c="all" role="button" tabindex="0">すべて解除</span>`;
   $("#act").innerHTML=h;
-  $("#svbtn").innerHTML=anyF()?`<span class="chip2 lnk" data-sv="1" role="button" tabindex="0">☆ この条件を保存</span>`:"";
-  $("#ssrow").innerHTML=ss.map((x,i)=>`<span class="chip2" data-ss="${i}" role="button" tabindex="0">★ ${esc(x.n)}<button data-sd="${i}" aria-label="削除">✕</button></span>`).join("");
+  $("#svbtn").innerHTML=anyF()?`<span class="chip2 lnk" data-sv="1" role="button" tabindex="0">この条件を保存</span>`:"";
+  $("#ssrow").innerHTML=ss.map((x,i)=>`<span class="chip2" data-ss="${i}" role="button" tabindex="0">${esc(x.n)}<button data-sd="${i}" aria-label="削除">✕</button></span>`).join("");
 }
 $("#hd3").addEventListener("click",e=>{const c=e.target.closest("[data-c]");if(c){const k=c.dataset.c;if(k==="all")clearAll();else if(k==="q"){$("#q").value="";apply()}else{const el=$(k);el.value="";fire(el)}return}
   if(e.target.closest("[data-sv]")){const x=snap(),d=[x.q,x.yr&&x.yr+"年",x.mo&&+x.mo+"月"].filter(Boolean).join(" ")||"保存した検索",n=prompt("保存する名前",d);if(n&&n.trim()){ss.push(Object.assign(x,{n:n.trim().slice(0,30)}));ss=ss.slice(-12);LS.set(SK,JSON.stringify(ss))||alert("保存できませんでした（保存容量の上限）");refresh()}}});
