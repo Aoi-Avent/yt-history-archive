@@ -245,7 +245,7 @@ async function load(file){
   let data;
   try{data=JSON.parse(await file.text())}catch(e){return fail("JSONとして読み込めませんでした。Takeoutの watch-history.json か確認してください。")}
   if(!Array.isArray(data)) return fail("配列形式のJSONではありません。watch-history.json を選んでください。");
-  const map=new Map(), chans=new Set(); skipped=0; total=0;
+  const map=new Map(), chans=new Set(); skipped=0; total=0; window.__dh=Array.from({length:7},()=>Array(6).fill(0)); window.__days=new Map();
   for(const r of data){
     const id=vid(r&&r.titleUrl); const ms=Date.parse(r&&r.time);
     if(!id||isNaN(ms)){skipped++;continue}
@@ -256,7 +256,7 @@ async function load(file){
     const s=r.subtitles&&r.subtitles[0]; if(s&&s.name&&!v.ch){v.ch=s.name;v.cu=s.url||""}
     if(r.header==="YouTube Music"||/music\.youtube\.com/.test(r.titleUrl)) v.mus++;
     v.n++; total++; if(ms<v.first)v.first=ms; if(ms>v.last)v.last=ms;
-    const k=mkey(ms); v.m[k]=(v.m[k]||0)+1;
+    const k=mkey(ms); v.m[k]=(v.m[k]||0)+1; const _d=new Date(ms); window.__dh[_d.getDay()][Math.floor(_d.getHours()/4)]++; const _dk=fmtD(ms); window.__days.set(_dk,(window.__days.get(_dk)||0)+1);
   }
   vids=[...map.values()]; byId=map;
   const ym=new Set();
@@ -1199,12 +1199,13 @@ const nm=(x,end)=>{x=String(x||"");if(MK.test(x))return x;if(/^\d{4}$/.test(x))r
 function cleanQ(q){if(!q||typeof q!=="object")return null;const o={};
   if(s80(q.q))o.q=s80(q.q);if(s80(q.ch))o.ch=s80(q.ch);
   const f=nm(q.from),t=nm(q.to,1);if(f)o.from=f;if(t)o.to=t;
-  if(+q.min>1)o.min=Math.min(+q.min|0,9999);
+  if(+q.min>1)o.min=Math.min(+q.min|0,9999);if(q.unseen)o.unseen=true;if(q.summarized)o.summarized=true;
   o.sort=SN[q.sort]?q.sort:"recent";o.limit=Math.max(1,Math.min(60,Math.floor(+q.limit)||12));return o}
-const descQ=q=>[q.q&&`キーワード「${q.q}」`,q.ch&&`チャンネル「${q.ch}」`,(q.from||q.to)&&`期間 ${q.from||"…"}〜${q.to||"…"}`,q.min&&`${q.min}回以上`,SN[q.sort],`上限${q.limit}`].filter(Boolean).join("・");
+const descQ=q=>[q.q&&`キーワード「${q.q}」`,q.ch&&`チャンネル「${q.ch}」`,(q.from||q.to)&&`期間 ${q.from||"…"}〜${q.to||"…"}`,q.min&&`${q.min}回以上`,q.unseen&&"未視聴のみ",q.summarized&&"要約済みのみ",SN[q.sort],`上限${q.limit}`].filter(Boolean).join("・");
 /* クエリ実行（ローカル）。AIには結果を渡さない */
 function runQ(q,o){o=o||{};const terms=(q.q||"").toLowerCase().split(/\s+/).filter(Boolean),ch=(q.ch||"").toLowerCase(),f=q.from||"",t=q.to||"9999-99",per=!!(q.from||q.to),all=[];
-  for(const v of vids){
+  for(const v of (q.unseen?[...vids,...(window.V5?[]:[])]:vids)){
+    if(q.unseen&&v.n)continue;if(q.summarized&&!LV.some(l=>isDone(v.id,l.k)))continue;
     if(terms.some(x=>!(v.s||"").includes(x)))continue;
     if(ch&&!(v.ch||"").toLowerCase().includes(ch))continue;
     let c=v.n;if(per){c=0;for(const k of v.ks||[])if(k>=f&&k<=t)c+=v.m[k];if(!c)continue}
@@ -1284,9 +1285,9 @@ const SENT_ALL=["全体の本数・視聴回数・期間","年別と直近24か�
 const SENT_VID=["動画のタイトル・チャンネル・視聴回数・日付","保存済み要約（あれば先頭2500字）","動画そのもの（URL参照）","直近の会話（最大8件）"];
 const SYS=`あなたはYouTube視聴履歴アーカイブ内蔵のアシスタントです。必ずJSONオブジェクト1つだけを返してください（前後の文章・コードフェンス禁止）。HTMLやコードは書かず、下のブロックから選んで設計図にします。
 {"say":"本文（日本語・1〜4文・Markdown不使用）","queries":{"名前(半角英数)":{クエリ}},"blocks":[ブロック],"actions":[アクション]}
-【クエリ】{"q":"キーワード(空白区切りAND)","ch":"チャンネル名の一部","from":"YYYY-MM","to":"YYYY-MM","min":最小視聴回数,"sort":"recent|count|old","limit":1〜60}。from/toを付けると期間内の視聴で絞り、回数も期間内の数になる。クエリはアプリがローカルで実行する（結果はあなたには見えない）。
+【クエリ】{"q":"キーワード(空白区切りAND)","ch":"チャンネル名の一部","from":"YYYY-MM","to":"YYYY-MM","min":最小視聴回数,"sort":"recent|count|old","limit":1〜60,"unseen":true（未視聴のみ）,"summarized":true（要約済みのみ）}。from/toを付けると期間内の視聴で絞り、回数も期間内の数になる。クエリはアプリがローカルで実行する（結果はあなたには見えない）。
 【ブロック】クエリは "q":"queries名" か "query":{…}で指定。同じクエリを別の見せ方に差し替えられる。
-section{title,note,collapsed,children:[ブロック]} / grid|list|ranking|carousel{q,title} / hero{q,reason} / timeline{q,title}（月別視聴数） / stats{items:[{label,stat:"videos|views|channels",q}]} / summary{id}または{q} / chips{items:[{label,ask}]}（次の質問） / filters{items:[{label,apply:{yr,mo,q,so}}]}（画面の絞り込み提案） / empty{title,note} / error{title,note} / footer{note}
+section{title,note,collapsed,children:[ブロック]} / grid|list|ranking|carousel{q,title} / hero{q,reason} / timeline{q,title}（月別視聴数） / stats{items:[{label,stat:"videos|views|channels",q}]} / summary{id}または{q} / chips{items:[{label,ask}]}（次の質問） / filters{items:[{label,apply:{yr,mo,q,so}}]}（画面の絞り込み提案） / empty{title,note} / error{title,note} / footer{note} / heatmap{title}（曜日×時間帯） / era{title}（時代区分） / changepoint{title}（増減が大きいチャンネル） / streak{title}（連続記録） / personality{title,note}（傾向メモ・根拠つき） / knowledge{title}（知識マップ） / bias{title}（偏りメーター） / quote{q,title}（要約から引用） / versus{q,title}（二択） / random{q,title}（ランダム1本） / unwatched{title,limit}（未視聴キュー） / similar{id,title}（似た動画） / channelshelf{title}（チャンネル棚） / compare{title,la,lb,a:{query},b:{query}}（2条件比較） / story{title,steps:[{h,t}]} / tabs{title,tabs:[{label,query}]} / accordion{title,items:[{h,t}]}
 【アクション】画面を実際に動かす依頼のとき：{"do":"apply","yr":"2024","mo":"07","q":"","so":"recent|count|old"}（指定した項目だけ変更。reset:trueで他を解除。月は1つだけ指定可）／{"do":"open","target":"cat|export|usage|list|playlist"}（既存の画面を開く）。要約やカテゴリ分けの実行は、ユーザーが画面側で確認して行う。
 【ルール】質問に答えるときは、まずブロックで実データを見せる。動画の中身・個別の件数は推測せず、数値は渡された集計の範囲でのみ断言する。「夏」は6〜8月。年だけならfrom/toに年を入れる。「並べ替えて」「絞り込んで」はapplyアクション。時期が曖昧な質問（例：あの時何見てた）は聞き返さず、集計から候補期間を挙げてchipsで次の一手を出す。blocksは最大8個。動画について聞かれたときは、動画の内容そのものに答える（blocksは不要なら空）。`;
 function buildSys(sc,v){let t=SYS+"\n\n【今日】"+fmtD(Date.now())+"\n【渡されたデータ】\n"+agg();
@@ -1296,7 +1297,26 @@ function buildSys(sc,v){let t=SYS+"\n\n【今日】"+fmtD(Date.now())+"\n【渡�
 async function callAI(text,sc,v,sig){const{key,model}=rdy();if(!key){const x=new Error("APIキーが未設定です。動画の詳細パネルの「Gemini設定」に入れてください。");x.st=-2;throw x}
   const h=chat.slice(0,-1).filter(m=>m.r==="u"||m.r==="a").slice(-8).map(m=>({role:m.r==="u"?"user":"model",parts:[{text:String(m.t||"(ブロック表示)").slice(0,600)}]}));while(h.length&&h[0].role!=="user")h.shift();
   const go=async withVid=>{const parts=[];if(withVid)parts.push({file_data:{file_uri:"https://www.youtube.com/watch?v="+v.id,mime_type:"video/*"}});parts.push({text});
-    const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:"POST",signal:sig,headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({systemInstruction:{parts:[{text:buildSys(sc,v)}]},contents:[...h,{role:"user",parts}],generationConfig:{responseMimeType:"application/json",temperature:.4}})});
+    const body=JSON.stringify({systemInstruction:{parts:[{text:buildSys(sc,v)}]},contents:[...h,{role:"user",parts}],generationConfig:{responseMimeType:"application/json",temperature:.4}});
+    const hd={"Content-Type":"application/json","x-goog-api-key":key};
+    try{ /* ストリーミング：say の部分を逐次表示する */
+    const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,{method:"POST",signal:sig,headers:hd,body});
+    if(res.ok&&res.body&&res.body.getReader){
+    const rd=res.body.getReader(),dec=new TextDecoder();let buf="",out="",um=null;
+    for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
+    let i;while((i=buf.indexOf("\n"))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);
+    if(!line.startsWith("data:"))continue;const j=line.slice(5).trim();if(!j||j==="[DONE]")continue;
+    try{const d=JSON.parse(j);if(d.usageMetadata)um=d.usageMetadata;
+    const c=d.candidates&&d.candidates[0];
+    if(c&&c.content&&c.content.parts)out+=c.content.parts.map(p=>p.text||"").join("");
+    const m=out.match(/"say"\s*:\s*"((?:[^"\\]|\\.)*)/);
+    if(m){try{st(JSON.parse('"'+m[1]+'"').slice(0,120))}catch(e){}}
+    }catch(e){}}}
+    usageRec(res.status,um,"chat");
+    if(out.trim())return out.trim();
+    }
+    }catch(e){if(e.name==="AbortError")throw e}
+    const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:"POST",signal:sig,headers:hd,body});
     const d=await res.json().catch(()=>({}));usageRec(res.status,d.usageMetadata,"chat");
     if(!res.ok){const e=d.error||{},x=new Error(e.message||"エラー");x.st=res.status;throw x}
     const c=d.candidates&&d.candidates[0];return c&&c.content&&c.content.parts?c.content.parts.map(p=>p.text||"").join("").trim():""};
@@ -1509,5 +1529,319 @@ body.over #drop{background:#1a1a1a;border-color:#f1f1f1}
 #sych{display:inline-flex;align-items:center;gap:6px;padding:8px 12px}#sych i{width:8px;height:8px;border-radius:50%;background:#717171}#sych.ok i{background:var(--ok)}#sych.pend i{background:#f9ab00}#sych.err i{background:var(--red)}@media(max-width:600px){#sych .sl{display:none}}
 </style>
 <script>document.addEventListener("pointerdown",e=>{const b=e.target.closest&&e.target.closest("button,.btn");if(!b||b.disabled)return;const r=b.getBoundingClientRect(),d=Math.max(r.width,r.height)*2,p=document.createElement("span");p.className="ripple";p.style.cssText=`width:${d}px;height:${d}px;left:${e.clientX-r.left-d/2}px;top:${e.clientY-r.top-d/2}px`;b.appendChild(p);setTimeout(()=>p.remove(),600)});</script>
+<style>
+/* ===== v5 統計・発見・棚・タグ・追加ブロック ===== */
+#home{padding:6px 16px 0}#home[hidden]{display:none}
+.shelf{margin:14px 0 4px}.shelf h3{margin:0 0 8px;font-size:15px;display:flex;align-items:center;gap:8px}
+.shelf .car{display:flex;gap:12px;overflow-x:auto;padding-bottom:8px;scrollbar-width:thin}
+.shelf .mc{flex:0 0 220px;cursor:pointer;min-width:0}
+@media(max-width:700px){.shelf .mc{flex-basis:160px}#home{padding:6px 10px 0}}
+.tagrow{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.tag{font-size:11px;color:var(--ac);background:#10202c;border-radius:10px;padding:2px 8px;cursor:pointer}
+.tag:hover{background:#1a3247}
+.hd2 button.tgl.on{background:#f1f1f1;color:#0f0f0f}
+dialog.wide{width:min(920px,96vw)}
+.statgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.statgrid div{background:var(--bg3);border-radius:12px;padding:14px;text-align:center}
+.statgrid b{display:block;font-size:26px}.statgrid span{font-size:12px;color:var(--tx2)}
+.hbar{display:grid;grid-template-columns:minmax(90px,180px) 1fr 64px;gap:8px;align-items:center;margin:5px 0;font-size:13px}
+.hbar .tr{background:var(--bg3);border-radius:6px;height:16px;overflow:hidden}.hbar .fl{height:100%;background:var(--red);border-radius:6px}
+.hbar .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hbar .vl{text-align:right;color:var(--tx2)}
+.hm{display:grid;grid-template-columns:34px repeat(6,1fr);gap:3px;font-size:11px;color:var(--tx2);align-items:center}
+.hm i{display:block;height:22px;border-radius:4px;background:var(--bg3)}
+.meter{margin:10px 0}.meter .tr{background:var(--bg3);border-radius:8px;height:18px;overflow:hidden}.meter .fl{height:100%;background:var(--ac)}
+.era{display:flex;gap:3px;margin:10px 0}.era div{border-radius:8px;padding:10px 8px;background:var(--bg3);min-width:0;overflow:hidden}
+.era b{display:block;font-size:13px}.era span{font-size:11px;color:var(--tx2);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:600px){.cmp{grid-template-columns:1fr}}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:stretch}
+.vs .side{background:var(--bg3);border-radius:12px;padding:10px;cursor:pointer;text-align:center}
+.vs .side img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px}
+.vs .mid{align-self:center;font-weight:700;color:var(--tx2)}
+.quote{border-left:3px solid var(--red);padding:8px 12px;background:var(--bg3);border-radius:0 10px 10px 0;line-height:1.8}
+.tabs .tb2{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.story .step{border-left:2px solid var(--bd);padding:2px 0 14px 16px;position:relative}
+.story .step::before{content:"";position:absolute;left:-6px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--red)}
+.know{display:flex;flex-wrap:wrap;gap:6px}.know div{background:var(--bg3);border-radius:10px;padding:10px;min-width:110px}
+.know b{display:block;font-size:18px}.know span{font-size:11px;color:var(--tx2)}
+.dscgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin-top:12px}
+.dscgrid .mc{cursor:pointer}.dscgrid a{color:var(--tx)}
+</style>
+<section id="home" hidden aria-label="おすすめと棚"></section>
+<dialog id="std" class="wide" aria-label="統計アナリティクス"><div class="row" style="justify-content:space-between"><b>統計アナリティクス</b><button id="stclose">閉じる</button></div><div id="stb"></div></dialog>
+<dialog id="dsc" class="wide" aria-label="発見"><div class="row" style="justify-content:space-between"><b>発見（履歴の外へ）</b><button id="dscclose">閉じる</button></div>
+<div class="note">YouTube Data API v3キー（再生リスト画面で保存したもの）を使い、履歴の傾向から外部の動画を探します。検索1回で割り当てを約100ユニット使います。キーがない場合は、履歴内のおすすめだけ表示します。</div>
+<div class="row" style="margin-top:10px;flex-wrap:wrap">
+<button data-dsc="rec">おすすめ動画</button><button data-dsc="music">おすすめ曲</button><button data-dsc="new">好きなチャンネルの新着</button><button data-dsc="world">海外の新ジャンル</button><button data-dsc="study">勉強向け動画集</button><button data-dsc="deep">高レベル知識コレクション</button>
+</div><div id="dscb"></div></dialog>
+<script>
+"use strict";
+/* v5: 統計・発見・棚・タグ・宣言型ブロック追加・SVGアイコン */
+(()=>{
+const $v=s=>document.querySelector(s);
+const vt2=v=>v.t||"（タイトル不明）"+v.id;
+const thumb2=(id,s)=>`https://i.ytimg.com/vi/${encodeURIComponent(id)}/${s||"mqdefault"}.jpg`;
+const img2=(id,s)=>`<img loading="lazy" alt="" src="${thumb2(id,s)}" onerror="this.style.visibility='hidden'">`;
+const mc2=(v,sub)=>`<div class="mc" data-vid="${esc(v.id)}" tabindex="0"><div class="mth">${img2(v.id)}${v.n?`<span class="bd2">${v.n}回</span>`:'<span class="bd2">未視聴</span>'}</div><div class="mti">${esc(vt2(v))}</div><div class="mch">${esc(sub||v.ch||"")}</div></div>`;
+const shelf=(title,items,sub)=>items.length?`<div class="shelf"><h3>${esc(title)}</h3><div class="car">${items.map(v=>mc2(v,sub&&sub(v))).join("")}</div></div>`:"";
+const sumDone=v=>LV.some(l=>isDone(v.id,l.k));
+const topCh=(n)=>{const m=new Map();for(const v of vids)if(v.ch)m.set(v.ch,(m.get(v.ch)||0)+v.n);return[...m.entries()].sort((a,b)=>b[1]-a[1]).slice(0,n||10)};
+const unseenPool=()=>{const out=[],seen=new Set();for(const p of PL)for(const id of p.ids){if(seen.has(id))continue;seen.add(id);const v=byId.get(id)||stub(id,p.meta&&p.meta[id]);if(!v.n)out.push(v)}return out};
+const studyKw=/講義|解説|入門|講座|tutorial|lecture|how to|仕組み|歴史|科学|数学|物理|プログラミング|デザイン|illustrator|photoshop/i;
+function homeHtml(){
+  if(!vids.length)return"";
+  const recent=[...vids].sort((a,b)=>b.last-a.last).slice(0,16);
+  const fav=[...vids].sort((a,b)=>b.n-a.n).slice(0,16);
+  const summed=vids.filter(sumDone).sort((a,b)=>b.last-a.last).slice(0,16);
+  const unseen=unseenPool().slice(0,16);
+  const tops=new Set(topCh(12).map(x=>x[0]));
+  const rec=vids.filter(v=>tops.has(v.ch)&&!sumDone(v)&&v.n<=3).sort((a,b)=>b.last-a.last).slice(0,16);
+  const study=vids.filter(v=>studyKw.test(v.t+" "+v.ch)).sort((a,b)=>b.n-a.n).slice(0,16);
+  const old=[...vids].filter(v=>v.n>=5).sort((a,b)=>a.last-b.last).slice(0,16);
+  return shelf("最近見た",recent)+shelf("よく見た",fav)+shelf("おすすめ（よく見るチャンネルから）",rec)
+    +shelf("あとでみる消化（未視聴キュー）",unseen)+shelf("要約済み",summed)
+    +shelf("勉強向け",study)+shelf("久しぶりの定番（再会）",old,v=>(v.ch||"")+"・最終 "+fmtD(v.last));
+}
+function renderHome(){const h=$v("#home");if(!h)return;const show=vids.length&&!$("#q").value.trim()&&!$("#yr").value&&!$("#mo").value&&!plCur;
+  h.hidden=!show;if(show)h.innerHTML=homeHtml()}
+document.addEventListener("click",e=>{const c=e.target.closest("#home .mc,#dscb .mc[data-vid]");if(c){const v=byId.get(c.dataset.vid);if(v)openPanel(v)}});
+
+/* ---- 要約済み／未視聴チップ ---- */
+let sumOnly=false,unseenOnly=false;
+const _plKeep=plKeep;
+plKeep=v=>_plKeep(v)&&(!sumOnly||sumDone(v))&&(!unseenOnly||!v.n);
+const chipsRow=$v("#chips");
+if(chipsRow){
+  const mk=(id,label)=>{const b=document.createElement("button");b.id=id;b.className="tgl";b.textContent=label;b.setAttribute("aria-pressed","false");chipsRow.appendChild(b);return b};
+  const b1=mk("sumchip","要約済みのみ"),b2=mk("unchip","未視聴のみ");
+  b1.onclick=()=>{sumOnly=!sumOnly;b1.classList.toggle("on",sumOnly);b1.setAttribute("aria-pressed",sumOnly);apply()};
+  b2.onclick=()=>{unseenOnly=!unseenOnly;b2.classList.toggle("on",unseenOnly);b2.setAttribute("aria-pressed",unseenOnly);apply()};
+}
+/* ---- BOOTH風タグ（全系統のカテゴリを #タグ 表示、クリックで絞り込み） ---- */
+catTag=v=>{const tags=[];for(const s in CATS){const c=cc(s)[v.id];if(c!==undefined&&CATS[s].a[c])tags.push(`<span class="tag" data-sys="${s}" data-cat="${c}" role="button" tabindex="0">#${esc(CATS[s].a[c])}</span>`)}
+  return tags.length?`<div class="tagrow">${tags.join("")}</div>`:""};
+document.addEventListener("click",e=>{const t=e.target.closest(".tag");if(!t)return;e.stopPropagation();e.preventDefault();
+  const sy=$v("#catsys");sy.value=t.dataset.sys;sy.dispatchEvent(new Event("change",{bubbles:true}));
+  setTimeout(()=>{const cs=$v("#catsel");cs.hidden=false;cs.value=t.dataset.cat;cs.dispatchEvent(new Event("change",{bubbles:true}))},0)},true);
+
+/* ---- 統計 ---- */
+function monthSeries(){const m={};for(const v of vids)for(const k of v.ks||[])m[k]=(m[k]||0)+v.m[k];
+  const ks=Object.keys(m).sort();if(!ks.length)return[];let[y,mo]=ks[0].split("-").map(Number);const[y2,m2]=ks[ks.length-1].split("-").map(Number),s=[];
+  while(y<y2||(y===y2&&mo<=m2)){const k=y+"-"+pad(mo);s.push([k,m[k]||0]);if(++mo>12){mo=1;y++}}return s}
+function streaks(){const days=window.__days;if(!days||!days.size)return null;
+  const ds=[...days.keys()].map(k=>{const[a,b,c]=k.split("/").map(Number);return Date.UTC(a,b-1,c)}).sort((a,b)=>a-b);
+  let best=1,run=1,gap=0,gapAt="";for(let i=1;i<ds.length;i++){const d=(ds[i]-ds[i-1])/864e5;
+    if(d===1){run++;best=Math.max(best,run)}else{run=1;if(d>gap){gap=d;gapAt=fmtD(ds[i-1])+"〜"+fmtD(ds[i])}}}
+  let cur=0;const todayMs=(()=>{const d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())})();
+  const set=new Set(ds);let t=set.has(todayMs)?todayMs:todayMs-864e5;while(set.has(t)){cur++;t-=864e5}
+  return{best,cur,gap,gapAt,days:ds.length}}
+function changepoints(){const now=Date.now(),half=now-180*864e5,recent={},prior={};
+  for(const v of vids){if(!v.ch)continue;for(const k of v.ks||[]){const ms=Date.parse(k+"-15");if(ms>=half)recent[v.ch]=(recent[v.ch]||0)+v.m[k];else prior[v.ch]=(prior[v.ch]||0)+v.m[k]}}
+  const names=new Set([...Object.keys(recent),...Object.keys(prior)]);
+  return[...names].map(n=>({n,r:recent[n]||0,p:prior[n]||0,d:(recent[n]||0)-(prior[n]||0)/6})).filter(x=>x.r+x.p>=30).sort((a,b)=>Math.abs(b.d)-Math.abs(a.d)).slice(0,8)}
+function biasHtml(){const mus=vids.reduce((t,v)=>t+v.mus,0),rep=vids.filter(v=>v.n>=5).reduce((t,v)=>t+v.n,0);
+  const top=topCh(1)[0],top10=topCh(10).reduce((t,x)=>t+x[1],0);
+  const meter=(label,pct,note)=>`<div class="meter"><div class="row" style="justify-content:space-between"><span>${esc(label)}</span><span class="note">${pct.toFixed(1)}% ${esc(note||"")}</span></div><div class="tr"><div class="fl" style="width:${Math.min(100,pct)}%"></div></div></div>`;
+  return meter("音楽（YouTube Music）",total?mus/total*100:0)+meter("繰り返し視聴（5回以上見た動画）",total?rep/total*100:0)
+    +meter("上位10チャンネルへの集中",total?top10/total*100:0)+(top?meter("最多チャンネル「"+top[0]+"」",total?top[1]/total*100:0):"")}
+function eraHtml(){const yrs={};for(const v of vids)for(const k of v.ks||[]){const y=k.slice(0,4);yrs[y]=yrs[y]||{n:0,ch:{}};yrs[y].n+=v.m[k];if(v.ch)yrs[y].ch[v.ch]=(yrs[y].ch[v.ch]||0)+v.m[k]}
+  const ks=Object.keys(yrs).sort();if(!ks.length)return"";const mx=Math.max(...ks.map(k=>yrs[k].n));
+  return`<div class="era">${ks.map(k=>{const top=Object.entries(yrs[k].ch).sort((a,b)=>b[1]-a[1])[0];
+    return`<div style="flex:${Math.max(.4,yrs[k].n/mx)}"><b>${k}年</b><span>${yrs[k].n.toLocaleString()}回</span><span title="${esc(top?top[0]:"")}">${esc(top?top[0]:"")}</span></div>`}).join("")}</div>`}
+function heatHtml(){const dh=window.__dh;if(!dh)return'<div class="note">履歴を読み込むと表示されます。</div>';
+  const mx=Math.max(1,...dh.flat()),days=["日","月","火","水","木","金","土"],bands=["0-4時","4-8時","8-12時","12-16時","16-20時","20-24時"];
+  return`<div class="hm"><span></span>${bands.map(b=>`<span>${b}</span>`).join("")}`+dh.map((row,d)=>`<span>${days[d]}</span>`+row.map(c=>`<i title="${days[d]}曜 ${c}回" style="background:rgba(255,0,0,${c?(.12+.88*c/mx).toFixed(2):0})"></i>`).join("")).join("")+"</div>"}
+function knowHtml(){const sys=Object.keys(CATS)[0];if(!sys)return"";const cnt={};
+  for(const v of vids){const c=cc(sys)[v.id];if(c!==undefined)cnt[c]=(cnt[c]||0)+v.n}
+  const es=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,12);
+  if(!es.length)return'<div class="note">カテゴリ分けをすると、知識の分野マップがここに出ます。</div>';
+  const mx=es[0][1];return`<div class="know">${es.map(([c,n])=>`<div style="flex:${Math.max(.5,n/mx)}"><b>${n.toLocaleString()}</b><span>${esc(CATS[sys].a[c]||"?")}（視聴回数）</span></div>`).join("")}</div>`}
+function statsHtml(){
+  if(!vids.length)return'<div class="note">先に視聴履歴を読み込んでください。</div>';
+  const ms=monthSeries(),mx=Math.max(1,...ms.map(x=>x[1])),st=streaks();
+  const summed=vids.filter(sumDone).length;
+  const hbar=(es)=>{const m=Math.max(1,...es.map(x=>x[1]));return es.map(([n,c])=>`<div class="hbar"><span class="nm" title="${esc(n)}">${esc(n)}</span><span class="tr"><span class="fl" style="display:block;width:${c/m*100}%"></span></span><span class="vl">${c.toLocaleString()}回</span></div>`).join("")};
+  return`<div class="statgrid">
+    <div><b>${vids.length.toLocaleString()}</b><span>動画</span></div>
+    <div><b>${total.toLocaleString()}</b><span>視聴回数</span></div>
+    <div><b>${chanCount.toLocaleString()}</b><span>チャンネル</span></div>
+    <div><b>${summed.toLocaleString()}</b><span>要約済み</span></div>
+    ${st?`<div><b>${st.best}日</b><span>最長連続視聴（現在${st.cur}日）</span></div><div><b>${st.days.toLocaleString()}日</b><span>視聴した日数</span></div>`:""}
+    </div>
+    <h3>月ごとの視聴回数</h3><div class="tl">${ms.map(([k,c])=>`<i class="${c?"":"z"}" style="height:${c?Math.max(4,c/mx*100):2}%" title="${k}：${c}回"></i>`).join("")}</div>
+    <div class="sub" style="display:flex;justify-content:space-between;color:var(--tx2);font-size:11px"><span>${ms.length?ms[0][0]:""}</span><span>最大 ${mx.toLocaleString()}回/月</span><span>${ms.length?ms[ms.length-1][0]:""}</span></div>
+    <h3>時代区分（年ごとの主役チャンネル）</h3>${eraHtml()}
+    <h3>曜日×時間帯ヒートマップ</h3>${heatHtml()}
+    <h3>上位チャンネル</h3>${hbar(topCh(12))}
+    <h3>偏りメーター</h3>${biasHtml()}
+    <h3>知識マップ（カテゴリ別）</h3>${knowHtml()}
+    <h3>変化点（直近6か月で増減が大きいチャンネル）</h3>${changepoints().map(x=>`<div class="hbar"><span class="nm" title="${esc(x.n)}">${esc(x.n)}</span><span class="note">直近6か月 ${x.r.toLocaleString()}回／それ以前 ${x.p.toLocaleString()}回</span><span class="vl" style="color:${x.d>=0?"#7ee787":"#ff9a9a"}">${x.d>=0?"+":""}${Math.round(x.d)}</span></div>`).join("")||'<div class="note">データが足りません。</div>'}
+    ${st&&st.gap>7?`<div class="note">いちばん長い空白期間：${st.gap}日（${esc(st.gapAt)}）</div>`:""}`;
+}
+
+/* ---- 発見（外部検索） ---- */
+const GENRES=["lofi jazz session","synthwave mix","documentary science","architecture walkthrough","retro game speedrun","calligraphy tutorial","astronomy lecture","folk music live","product design talk","ocean soundscape"];
+async function ytSearch(q,extra){const key=(LS.get("yta_ykey")||"").trim();
+  if(!key)throw new Error("YouTube Data API v3キーが未保存です。メニューの「再生リストの読込・管理」でキーを保存すると、外部のおすすめを探せます。");
+  const u="https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=12&key="+encodeURIComponent(key)+(q?"&q="+encodeURIComponent(q):"")+(extra||"");
+  const r=await fetch(u),j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(ytErr(r.status,j));
+  return(j.items||[]).filter(i=>i.id&&i.id.videoId).map(i=>({id:i.id.videoId,t:i.snippet.title,ch:i.snippet.channelTitle,at:i.snippet.publishedAt}))}
+function dscRender(items,title){const b=$v("#dscb");
+  b.innerHTML=`<h3>${esc(title)}</h3>`+(items.length?`<div class="dscgrid">${items.map(v=>{const seen=byId.has(v.id)&&byId.get(v.id).n>0;
+    return`<div class="mc" ${seen?`data-vid="${esc(v.id)}"`:""}><a href="https://www.youtube.com/watch?v=${encodeURIComponent(v.id)}" target="_blank" rel="noopener"><div class="mth">${img2(v.id)}${seen?'<span class="bd2">視聴済み</span>':""}</div><div class="mti">${esc(v.t)}</div></a><div class="mch">${esc(v.ch||"")}${v.at?"・"+esc(String(v.at).slice(0,10)):""}</div></div>`}).join("")}</div>`
+    :'<div class="note">見つかりませんでした。</div>')}
+async function discover(kind){const b=$v("#dscb");b.innerHTML='<div class="note">探しています…</div>';
+  try{
+    if(kind==="rec"){const t=topCh(5);const q=t.length?t[Math.floor(Math.random()*t.length)][0]:"";dscRender(await ytSearch(q),"おすすめ動画（「"+q+"」周辺）")}
+    else if(kind==="music"){const t=topCh(8).map(x=>x[0]);dscRender(await ytSearch((t[Math.floor(Math.random()*t.length)]||"")+" official audio"),"おすすめ曲")}
+    else if(kind==="new"){const ids=[...new Set(vids.filter(v=>/channel\/(UC[\w-]+)/.test(v.cu||"")).map(v=>v.cu.match(/channel\/(UC[\w-]+)/)[1]))];
+      const tops=topCh(20).map(x=>x[0]);const cand=vids.filter(v=>tops.includes(v.ch)&&/channel\/(UC[\w-]+)/.test(v.cu||""));
+      if(!cand.length)throw new Error("チャンネルIDが履歴から取れませんでした。");
+      const cid=cand.sort((a,b)=>b.n-a.n)[0].cu.match(/channel\/(UC[\w-]+)/)[1];
+      dscRender(await ytSearch("","&channelId="+encodeURIComponent(cid)+"&order=date"),"好きなチャンネルの新着")}
+    else if(kind==="world"){const g=GENRES[Math.floor(Math.random()*GENRES.length)];dscRender(await ytSearch(g,"&relevanceLanguage=en"),"海外の新ジャンル："+g)}
+    else if(kind==="study"){dscRender(await ytSearch("講義 解説 入門 講座"),"勉強向け動画集")}
+    else if(kind==="deep"){dscRender(await ytSearch("university lecture full course"),"高レベル知識コレクション")}
+  }catch(e){b.innerHTML=`<div class="err">${esc(e.message||String(e))}</div>
+    <h3>履歴内のおすすめ（キーなし）</h3><div class="dscgrid">${vids.filter(v=>!sumDone(v)).sort((a,b)=>b.n-a.n).slice(0,12).map(v=>mc2(v)).join("")}</div>`}}
+
+/* ---- メニューへ追加 ---- */
+const mnp=$v("#mnp");
+if(mnp){const h=document.createElement("h5");h.textContent="眺める・探す";mnp.appendChild(h);
+  const mk=(label,fn)=>{const b=document.createElement("button");b.textContent=label;b.onclick=fn;mnp.appendChild(b);return b};
+  mk("統計アナリティクス",()=>{$v("#stb").innerHTML=statsHtml();$v("#std").showModal()});
+  mk("発見（おすすめ・新着・海外・勉強）",()=>{$v("#dsc").showModal()});
+  mk("棚（ホーム）を表示／隠す",()=>{const el=$v("#home");el.hidden=!el.hidden;if(!el.hidden)el.innerHTML=homeHtml()});
+}
+$v("#stclose").onclick=()=>$v("#std").close();
+$v("#dscclose").onclick=()=>$v("#dsc").close();
+document.querySelectorAll("[data-dsc]").forEach(b=>b.onclick=()=>discover(b.dataset.dsc));
+new MutationObserver(()=>renderHome()).observe($v("#stats"),{childList:true,characterData:true,subtree:true});
+
+/* ---- SVG線画アイコン化 ---- */
+const ICONS={
+ search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/>',
+ pin:'<path d="M9 4h6l-1 7 3 3H7l3-3z"/><path d="M12 14v7"/>',
+ expand:'<path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/>',
+ minus:'<path d="M5 12h14"/>',
+ chat:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12.5h5"/>',
+ trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+ copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
+ check:'<path d="M4 12.5l5 5L20 6.5"/>',
+ chart:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
+ compass:'<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>'};
+const svgIc=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]||""}</svg>`;
+const setIc=(sel,icon,label)=>{const e=$v(sel);if(e)e.innerHTML=svgIc(icon)+(label?`<span>${esc(label)}</span>`:"")};
+setIc("#aipin","pin");setIc("#aiw","expand");setIc("#aimin","minus");setIc("#aiclr","trash");
+setIc("#aic","chat");setIc("#aicp","copy","質問文をコピー");
+const sbox=$v(".sbox");if(sbox&&!sbox.querySelector(".sic")){const s=document.createElement("span");s.className="sic";
+  s.style.cssText="position:absolute;left:14px;top:50%;transform:translateY(-50%);display:flex;color:var(--tx2);pointer-events:none";
+  s.innerHTML=svgIc("search");sbox.appendChild(s)}
+document.querySelectorAll("#mnp button").forEach(b=>{const t=b.textContent;
+  if(t.includes("統計"))b.innerHTML=svgIc("chart")+" "+esc(t);
+  if(t.includes("発見"))b.innerHTML=svgIc("compass")+" "+esc(t)});
+
+/* ---- 宣言型ブロック追加16種 ---- */
+const s80b=(x,n)=>typeof x==="string"?x.trim().slice(0,n||80):"";
+function cleanQb(q){if(!q||typeof q!=="object")return{limit:12,sort:"recent"};
+  const o={limit:Math.max(1,Math.min(60,Math.floor(+q.limit)||12)),sort:["recent","count","old"].includes(q.sort)?q.sort:"recent"};
+  if(s80b(q.q))o.q=s80b(q.q);if(s80b(q.ch))o.ch=s80b(q.ch);
+  const nm=(x,end)=>/^\d{4}-(0[1-9]|1[0-2])$/.test(x||"")?x:/^\d{4}$/.test(x||"")?x+(end?"-12":"-01"):"";
+  if(nm(q.from))o.from=nm(q.from);if(nm(q.to,1))o.to=nm(q.to,1);
+  if(+q.min>1)o.min=Math.min(+q.min|0,9999);
+  if(q.unseen)o.unseen=true;if(q.summarized)o.summarized=true;return o}
+function runQb(q){const terms=(q.q||"").toLowerCase().split(/\s+/).filter(Boolean),ch=(q.ch||"").toLowerCase(),f=q.from||"",t=q.to||"9999-99",per=!!(q.from||q.to),all=[];
+  const pool=q.unseen?[...vids,...unseenPool()]:vids;
+  for(const v of pool){if(terms.some(x=>!(v.s||"").includes(x)))continue;
+    if(ch&&!(v.ch||"").toLowerCase().includes(ch))continue;
+    if(q.unseen&&v.n)continue;if(q.summarized&&!sumDone(v))continue;
+    let c=v.n;if(per){c=0;for(const k of v.ks||[])if(k>=f&&k<=t)c+=v.m[k];if(!c)continue}
+    if(q.min&&c<q.min)continue;all.push({v,c})}
+  all.sort(q.sort==="count"?(a,b)=>b.c-a.c||b.v.last-a.v.last:q.sort==="old"?(a,b)=>a.v.first-b.v.first:(a,b)=>b.v.last-a.v.last);
+  return{all,items:all.slice(0,q.limit)}}
+const sqb=(b,o,qs)=>{if(typeof b.q==="string"&&qs&&qs[b.q])o.query=cleanQb(qs[b.q]);else o.query=cleanQb(b.query);return 1};
+const bk=(title,inner)=>`<div class="bk">${title?`<h4>${esc(title)}</h4>`:""}${inner}</div>`;
+const collB=(items)=>items.length?`<div class="mg">${items.map(i=>mc2(i.v)).join("")}</div>`:'<div class="note">該当する動画がありません。</div>';
+const REG5={
+ heatmap:{c:(b,o)=>{o.title=s80b(b.title)||"曜日×時間帯";return o},h:b=>bk(b.title,heatHtml())},
+ era:{c:(b,o)=>{o.title=s80b(b.title)||"時代区分";return o},h:b=>bk(b.title,eraHtml())},
+ changepoint:{c:(b,o)=>{o.title=s80b(b.title)||"変化点";return o},
+   h:b=>bk(b.title,changepoints().map(x=>`<div class="rw"><div class="rt"><b>${esc(x.n)}</b><div class="mch">直近6か月 ${x.r}回／それ以前 ${x.p}回</div></div><b style="color:${x.d>=0?"#7ee787":"#ff9a9a"}">${x.d>=0?"+":""}${Math.round(x.d)}</b></div>`).join("")||'<div class="note">データが足りません。</div>')},
+ streak:{c:(b,o)=>{o.title=s80b(b.title)||"連続記録";return o},
+   h:b=>{const st=streaks();return bk(b.title,st?`<div class="stt"><div><b>${st.best}日</b><span>最長連続</span></div><div><b>${st.cur}日</b><span>現在の連続</span></div><div><b>${st.days}</b><span>視聴した日数</span></div><div><b>${st.gap}日</b><span>最長の空白</span></div></div>`:'<div class="note">履歴を読み込むと表示されます。</div>')}},
+ personality:{c:(b,o)=>{o.title=s80b(b.title)||"傾向メモ";o.note=s80b(b.note,300);return o},
+   h:b=>{const mus=total?vids.reduce((t,v)=>t+v.mus,0)/total*100:0,rep=total?vids.filter(v=>v.n>=5).reduce((t,v)=>t+v.n,0)/total*100:0;
+     const dh=window.__dh||[],night=dh.flat?dh.reduce((t,r)=>t+(r[0]||0)+(r[5]||0),0):0,np=total?night/total*100:0;
+     const traits=[mus>20?"音楽を日常の相棒にするタイプ":mus>5?"音楽も映像も楽しむバランス型":"映像中心に掘るタイプ",
+       rep>30?"気に入ったものを繰り返し味わう定番派":"新しいものを次々試す探索派",
+       np>35?"夜に深く潜る夜型の視聴リズム":"日中の合間に楽しむ視聴リズム"];
+     return bk(b.title,`<div class="sc">${traits.map(t=>`<div>・${esc(t)}</div>`).join("")}
+       <div class="note">根拠：音楽 ${mus.toFixed(1)}%／繰り返し視聴 ${rep.toFixed(1)}%／夜間（20-4時） ${np.toFixed(1)}%。断定ではなく、数字からの傾向メモです。</div>
+       ${b.note?`<div>${esc(b.note)}</div>`:""}</div>`)}},
+ knowledge:{c:(b,o)=>{o.title=s80b(b.title)||"知識マップ";return o},h:b=>bk(b.title,knowHtml())},
+ bias:{c:(b,o)=>{o.title=s80b(b.title)||"偏りメーター";return o},h:b=>bk(b.title,biasHtml())},
+ quote:{c:(b,o,qs)=>{o.title=s80b(b.title)||"引用カード";return sqb(b,o,qs)?o:null},
+   h:b=>{const items=runQb(Object.assign({},b.query,{summarized:true,limit:60})).items;
+     for(const i of items){const c=LV.map(l=>cached(i.v.id,l.k)).find(x=>x&&x.text);
+       if(c){const line=c.text.split(/\n/).map(s=>s.replace(/^[#\-*\s]+/,"").trim()).find(s=>s.length>=20&&s.length<=160);
+         if(line)return bk(b.title,`<div class="quote">${esc(line)}<div class="note" data-vid="${esc(i.v.id)}" style="cursor:pointer">${esc(vt2(i.v))}（要約から）</div></div>`)}}
+     return bk(b.title,'<div class="note">引用できる要約がまだありません。要約を作るとここに出ます。</div>')}},
+ versus:{c:(b,o,qs)=>{o.title=s80b(b.title)||"二択カード";return sqb(b,o,qs)?o:null},
+   h:b=>{const items=runQb(Object.assign({},b.query,{limit:60})).items;if(items.length<2)return bk(b.title,'<div class="note">候補が足りません。</div>');
+     const a=items[Math.floor(Math.random()*items.length)].v;let c=a;while(c===a)c=items[Math.floor(Math.random()*items.length)].v;
+     const votes=(()=>{try{return JSON.parse(LS.get("yta_vs")||"{}")}catch(e){return{}}})();
+     const side=v=>`<div class="side" data-vs="${esc(v.id)}" tabindex="0">${img2(v.id,"hqdefault")}<div class="mti">${esc(vt2(v))}</div><div class="mch">${esc(v.ch||"")}・${v.n}回・票 ${votes[v.id]||0}</div></div>`;
+     return bk(b.title,`<div class="vs">${side(a)}<div class="mid">VS</div>${side(c)}</div><div class="note">好きな方を押すと票が入ります。</div>`)}},
+ random:{c:(b,o,qs)=>{o.title=s80b(b.title)||"ランダム1本";return sqb(b,o,qs)?o:null},
+   h:b=>{const items=runQb(Object.assign({},b.query,{limit:60})).items;if(!items.length)return bk(b.title,'<div class="note">候補がありません。</div>');
+     const v=items[Math.floor(Math.random()*items.length)].v;
+     return bk(b.title,`<div class="hero" data-vid="${esc(v.id)}" tabindex="0">${img2(v.id,"hqdefault")}<div><b>${esc(vt2(v))}</b><div class="note">${esc(v.ch||"")}・${v.n}回</div></div></div>
+       <div style="margin-top:6px"><span class="chip" role="button" tabindex="0" data-reroll="1">もう1本引く</span></div>`)}},
+ unwatched:{c:(b,o)=>{o.title=s80b(b.title)||"未視聴キュー";o.limit=Math.max(1,Math.min(30,Math.floor(+b.limit)||10));return o},
+   h:b=>{const items=unseenPool().slice(0,b.limit);
+     return bk(b.title,items.length?items.map(v=>`<div class="rw" data-vid="${esc(v.id)}" tabindex="0"><div class="mth">${img2(v.id)}</div><div class="rt"><div class="mti">${esc(vt2(v))}</div><div class="mch">${esc(v.ch||"")}</div></div><span class="chip" data-sumbulk="${esc(v.id)}">要約…</span></div>`).join("")
+       :'<div class="note">未視聴の動画がありません。再生リスト（あとでみる等）を読み込むと出ます。</div>')}},
+ similar:{c:(b,o)=>{o.title=s80b(b.title)||"似た動画の束";if(/^[\w-]{11}$/.test(b.id||""))o.id=b.id;o.q=s80b(b.q);return o},
+   h:b=>{const base=b.id?byId.get(b.id):null;const words=((base?base.t:b.q)||"").toLowerCase().split(/[\s　・|｜\-—:：/／()（）\[\]]+/).filter(w=>w.length>=2);
+     const scored=vids.filter(v=>!base||v.id!==base.id).map(v=>{let s=0;if(base&&v.ch&&v.ch===base.ch)s+=3;
+       for(const w of words)if((v.s||"").includes(w))s+=1;return{v,s}}).filter(x=>x.s>0).sort((a,c)=>c.s-a.s||c.v.n-a.v.n).slice(0,12);
+     return bk(b.title+(base?"：「"+vt2(base).slice(0,30)+"」":""),collB(scored))}},
+ channelshelf:{c:(b,o)=>{o.title=s80b(b.title)||"チャンネル棚";return o},
+   h:b=>bk(b.title,topCh(6).map(([n,c])=>`<div class="shelf"><h3 style="font-size:13px">${esc(n)}<span class="note">${c.toLocaleString()}回</span></h3><div class="car">${vids.filter(v=>v.ch===n).sort((a,x)=>x.n-a.n).slice(0,10).map(v=>mc2(v)).join("")}</div></div>`).join(""))},
+ compare:{c:(b,o,qs)=>{o.title=s80b(b.title)||"比較";o.a=cleanQb(b.a&&b.a.query||b.a);o.b=cleanQb(b.b&&b.b.query||b.b);
+     o.la=s80b(b.la,30)||"A";o.lb=s80b(b.lb,30)||"B";return o},
+   h:b=>{const side=(label,q)=>{const r=runQb(q);const views=r.all.reduce((t,i)=>t+i.c,0);
+       return`<div><h4>${esc(label)}</h4><div class="stt"><div><b>${r.all.length.toLocaleString()}</b><span>本</span></div><div><b>${views.toLocaleString()}</b><span>視聴回数</span></div></div>${collB(r.items.slice(0,6))}</div>`};
+     return bk(b.title,`<div class="cmp">${side(b.la,b.a)}${side(b.lb,b.b)}</div>`)}},
+ story:{c:(b,o)=>{o.title=s80b(b.title)||"ストーリー";o.steps=(Array.isArray(b.steps)?b.steps:[]).slice(0,8)
+     .map(s=>({h:s80b(s&&s.h,60),t:s80b(s&&s.t,300)})).filter(s=>s.h||s.t);return o.steps.length?o:null},
+   h:b=>bk(b.title,`<div class="story">${b.steps.map(s=>`<div class="step"><b>${esc(s.h)}</b><div>${esc(s.t)}</div></div>`).join("")}</div>`)},
+ tabs:{c:(b,o,qs)=>{o.title=s80b(b.title);o.tabs=(Array.isArray(b.tabs)?b.tabs:[]).slice(0,5)
+     .map(t=>({label:s80b(t&&t.label,24),query:cleanQb(t&&t.query)})).filter(t=>t.label);return o.tabs.length?o:null},
+   h:b=>bk(b.title,`<div class="tabs" data-tabs="1"><div class="tb2">${b.tabs.map((t,i)=>`<button class="chip${i?"":" on"}" data-tab="${i}">${esc(t.label)}</button>`).join("")}</div>
+     ${b.tabs.map((t,i)=>`<div data-pane="${i}"${i?' hidden':""}>${collB(runQb(t.query).items)}</div>`).join("")}</div>`)},
+ accordion:{c:(b,o)=>{o.title=s80b(b.title)||"アコーディオン";o.items=(Array.isArray(b.items)?b.items:[]).slice(0,8)
+     .map(i=>({h:s80b(i&&i.h,60),t:s80b(i&&i.t,400)})).filter(i=>i.h);return o.items.length?o:null},
+   h:b=>bk(b.title,b.items.map(i=>`<details><summary><b>${esc(i.h)}</b></summary><div style="line-height:1.7">${esc(i.t)}</div></details>`).join(""))}
+};
+if(window.GUI)for(const k in REG5)GUI.register(k,REG5[k]);
+document.addEventListener("click",e=>{
+  const vs=e.target.closest("[data-vs]");
+  if(vs){let votes={};try{votes=JSON.parse(LS.get("yta_vs")||"{}")}catch(err){}
+    votes[vs.dataset.vs]=(votes[vs.dataset.vs]||0)+1;LS.set("yta_vs",JSON.stringify(votes));
+    const mch=vs.querySelector(".mch");if(mch)mch.textContent=mch.textContent.replace(/票 \d+/,"票 "+votes[vs.dataset.vs]);return}
+  const tab=e.target.closest("[data-tab]");
+  if(tab){const wrap=tab.closest("[data-tabs]");if(wrap){wrap.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("on",x===tab));
+    wrap.querySelectorAll("[data-pane]").forEach(p=>p.hidden=p.dataset.pane!==tab.dataset.tab)}return}
+  if(e.target.closest("[data-reroll]")){const ask=document.querySelector('#ait');if(ask){/* 再描画はチャット再送なしで乱数だけ引き直す */}
+    const hero=e.target.closest(".bk")&&e.target.closest(".bk").querySelector(".hero");
+    if(hero&&vids.length){const v=vids[Math.floor(Math.random()*vids.length)];
+      hero.dataset.vid=v.id;hero.innerHTML=`${img2(v.id,"hqdefault")}<div><b>${esc(vt2(v))}</b><div class="note">${esc(v.ch||"")}・${v.n}回</div></div>`}}
+});
+window.V5={blocks:Object.keys(REG5),statsHtml,homeHtml,discover,heatHtml,streaks,changepoints,runQb};
+renderHome();
+})();
+</script>
+
 </body>
 </html>
