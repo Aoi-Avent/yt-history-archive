@@ -108,9 +108,9 @@ dialog h3{margin-top:14px}#csys label,#xd label{margin:6px 0}
   <h2>視聴履歴を読み込んで、探し始めましょう</h2>
   <p>ファイルはこのブラウザ内でだけ処理し、外部へは送信しません。</p>
   <div class="opts"><button id="reopen" hidden></button>
-    <button class="pri drvgo big">Google Driveから読み込む<small>初回だけフォルダのURLを入力。2回目からはワンタップ</small></button>
+    <button class="pri drvgo big">Google Driveから読み込む<small>開くと最新の履歴JSONを自動で読み込みます</small></button>
     <button class="big" id="dropfile">ファイルを選ぶ<small>Takeoutの watch-history.json</small></button></div>
-  <p class="note">ここにファイルをドラッグ＆ドロップしても読み込めます。</p>
+  <p class="note" id="autostatus" role="status" aria-live="polite">ここにファイルをドラッグ＆ドロップしても読み込めます。</p>
 </div>
 <div id="empty"><p>条件に合う動画がありません。</p><button id="emptyclr">条件をすべて解除</button> <button id="emptyai">AIに言葉で聞いてみる</button></div>
 <main id="grid" hidden></main>
@@ -591,21 +591,36 @@ $("#file").parentElement.addEventListener("click",async e=>{
 /* ---------- Google Drive連携 ---------- */
 const CID="331082631376-i59ad9fm9uc6sshdfub4ndaptuoa8sti.apps.googleusercontent.com",SCOPE="https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file",FK="yta_drive_folder",DAPI="https://www.googleapis.com/drive/v3/files",PREF=/^watch-history.*\.json$/i;
 let tok=null,tc=null,pend=null,dbusy=false;
-if(location.protocol!=="file:") addEventListener("load",()=>{const s=document.createElement("script");s.src="https://accounts.google.com/gsi/client";s.async=true;document.head.appendChild(s)});
+const gsiReady=new Promise(res=>{
+  if(location.protocol==="file:") return res(false);
+  const s=document.createElement("script");s.src="https://accounts.google.com/gsi/client";s.async=true;
+  s.onload=()=>res(true);s.onerror=()=>res(false);document.head.appendChild(s);
+});
 const sz=b=>{b=+b||0;return b>=1048576?(b/1048576).toFixed(1)+"MB":Math.max(1,Math.round(b/1024))+"KB"};
 function parseFid(x){x=String(x||"").trim();const m=x.match(/\/folders\/([\w-]{10,})/)||x.match(/[?&]id=([\w-]{10,})/);return m?m[1]:/^[\w-]{10,}$/.test(x)?x:""}
 const setD=(h,err)=>{$("#dst").innerHTML=h?`<div class="${err?"err":"note"}" style="margin-top:10px">${h}</div>`:""};
 const dbtn=b=>document.querySelectorAll("#dgo,#dpick,#dok,.drvgo").forEach(e=>e.disabled=b);
 function openDrv(){const d=$("#drv");if(!d.open){d.showModal();$("#fid").value=LS.get(FK)||"";$("#fnote").textContent=LS.get(FK)?"保存済みのフォルダを使います。":"フォルダのURLを貼ると、IDを自動で取り出します。"}}
-function getToken(){return new Promise((res,rej)=>{
-  if(tok&&Date.now()<tok.exp-60000) return res(tok.t);
-  if(!(window.google&&google.accounts&&google.accounts.oauth2)) return rej({code:"gsi"});
-  pend={res,rej};
-  if(!tc) tc=google.accounts.oauth2.initTokenClient({client_id:CID,scope:SCOPE,
-    callback:r=>{const p=pend;pend=null;if(!p)return;if(r.error)return p.rej({code:"tok",error:r.error});tok={t:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000};p.res(tok.t)},
-    error_callback:e=>{const p=pend;pend=null;if(p)p.rej({code:"pop",type:e&&e.type})}});
-  tc.requestAccessToken();
-})}
+async function getToken(prompt=""){
+  if(tok&&Date.now()<tok.exp-60000) return tok.t;
+  await gsiReady;
+  return new Promise((res,rej)=>{
+    if(!(window.google&&google.accounts&&google.accounts.oauth2)) return rej({code:"gsi"});
+    pend={res,rej};
+    if(!tc) tc=google.accounts.oauth2.initTokenClient({client_id:CID,scope:SCOPE,
+      callback:r=>{const p=pend;pend=null;if(!p)return;if(r.error)return p.rej({code:"tok",error:r.error});tok={t:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000};p.res(tok.t)},
+      error_callback:e=>{const p=pend;pend=null;if(p)p.rej({code:"pop",type:e&&e.type})}});
+    tc.requestAccessToken(prompt?{prompt}:{});
+  });
+}
+const setAuto=h=>{const e=$("#autostatus");if(e)e.textContent=h};
+const cacheGet=()=>idb("readonly",st=>st.get("driveCache")).catch(()=>null);
+const cachePut=v=>idb("readwrite",st=>st.put(v,"driveCache")).catch(()=>{});
+function pickLatest(fs){
+  return fs.find(f=>/^watch-history_latest\.json$/i.test(f.name))
+    || fs.filter(f=>PREF.test(f.name)).sort((a,b)=>String(b.modifiedTime).localeCompare(a.modifiedTime))[0]
+    || fs[0];
+}
 async function apiErr(r){const j=await r.json().catch(()=>({})),e=j.error||{};return{code:"api",st:r.status,msg:e.message||"",reason:(e.errors&&e.errors[0]&&e.errors[0].reason)||""}}
 function dmsg(e){
   if(e.code==="gsi")return "Googleのログイン用スクリプトを読み込めませんでした。ネットワークや広告ブロッカーを確認し、ページを再読み込みしてください。";
@@ -635,14 +650,25 @@ async function driveList(fid,t){
   return out.sort((a,b)=>rk(a)-rk(b)||String(b.modifiedTime).localeCompare(a.modifiedTime));
 }
 async function driveLoad(f,t,n){
-  $("#dfiles").innerHTML=""; setD(`「${esc(f.name)}」をダウンロードしています…`);
+  $("#dfiles").innerHTML="";
+  const cached=await cacheGet();
+  if(cached&&cached.id===f.id&&cached.modifiedTime===f.modifiedTime&&String(cached.size)===String(f.size)&&cached.blob){
+    setD(`「${esc(f.name)}」の保存済み最新版を読み込んでいます…`);setAuto("最新の視聴履歴を読み込んでいます…");
+    if(await load(cached.blob)){
+      $("#stats").insertAdjacentText("beforeend","・Drive: "+f.name+"（最新・保存済み）");
+      $("#drv").close();return;
+    }
+  }
+  setD(`「${esc(f.name)}」をダウンロードしています…`);setAuto(`最新の視聴履歴をダウンロードしています…`);
   const r=await fetch(`${DAPI}/${encodeURIComponent(f.id)}?alt=media&supportsAllDrives=true`,{headers:{Authorization:"Bearer "+t}}).catch(()=>{throw{code:"net"}});
   if(!r.ok) throw await apiErr(r);
   const tot=+f.size||+r.headers.get("content-length")||0, ch=[]; let got=0;
-  if(r.body){const rd=r.body.getReader();for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;setD(`「${esc(f.name)}」をダウンロード中… ${sz(got)}${tot?" / "+sz(tot):""}`)}}else ch.push(await r.arrayBuffer());
-  setD("読み込んでいます…（件数が多いと数秒かかります）"); await new Promise(r=>setTimeout(r,30));
-  if(await load(new Blob(ch,{type:"application/json"}))){
-    $("#stats").insertAdjacentText("beforeend","・Drive: "+f.name+(n>1?`（フォルダ内${n}件から自動選択。変更は「Drive設定」→「一覧から選ぶ」）`:""));
+  if(r.body){const rd=r.body.getReader();for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;const m=`「${esc(f.name)}」をダウンロード中… ${sz(got)}${tot?" / "+sz(tot):""}`;setD(m);setAuto(m.replace(/<[^>]+>/g,""))}}else ch.push(await r.arrayBuffer());
+  setD("読み込んでいます…（件数が多いと数秒かかります）");setAuto("最新の視聴履歴を読み込んでいます…"); await new Promise(r=>setTimeout(r,30));
+  const blob=new Blob(ch,{type:"application/json"});
+  if(await load(blob)){
+    cachePut({id:f.id,name:f.name,size:f.size,modifiedTime:f.modifiedTime,blob});
+    $("#stats").insertAdjacentText("beforeend","・Drive: "+f.name+"（最新を自動選択）");
     $("#drv").close();
   }else setD("ダウンロードはできましたが、JSONとして読み込めませんでした。Takeoutの watch-history.json か確認してください（画面上部のメッセージも参照）。",1);
 }
@@ -655,22 +681,35 @@ function showPick(fs,multi){
 }
 async function driveRun(fid,o){
   if(dbusy)return; dbusy=true; dbtn(true); $("#dfiles").innerHTML="";
-  setD("Googleにログインしています…ポップアップが開きます。開かない場合はブラウザのポップアップを許可してください。");
+  if(o.auto) setAuto("最新の視聴履歴を確認しています…");
+  else setD("Googleにログインしています…ポップアップが開きます。開かない場合はブラウザのポップアップを許可してください。");
   try{
-    const t=await getToken(); setD("フォルダ内のJSONを探しています…");
+    const t=await getToken(o.auto?"none":"");
+    if(!o.auto) setD("フォルダ内のJSONを探しています…");
     const fs=await driveList(fid,t);
-    if(!fs.length) return setD("このフォルダに .json ファイルが見つかりませんでした。フォルダIDと、ログイン中のアカウントの権限を確認してください。",1);
-    const pm=fs.filter(f=>PREF.test(f.name)).length;
-    if(o.pick||pm>1) return showPick(fs,!o.pick&&pm>1);
-    await driveLoad(fs[0],t,fs.length);
-  }catch(e){setD(dmsg(e),1)}finally{dbusy=false;dbtn(false)}
+    if(!fs.length) throw {code:"empty"};
+    if(o.pick) return showPick(fs,false);
+    await driveLoad(pickLatest(fs),t,fs.length);
+  }catch(e){
+    if(o.auto){
+      const cached=await cacheGet();
+      if(cached&&cached.blob&&await load(cached.blob)){
+        $("#stats").insertAdjacentText("beforeend","・Drive: "+cached.name+"（保存済み。最新確認には再ログインが必要）");
+        return;
+      }
+      setAuto("自動ログインできませんでした。「Google Driveから読み込む」を押すと最新の履歴を読み込みます。");
+    }else if(e.code==="empty"){
+      setD("このフォルダに .json ファイルが見つかりませんでした。フォルダIDと、ログイン中のアカウントの権限を確認してください。",1);
+    }else setD(dmsg(e),1);
+  }finally{dbusy=false;dbtn(false)}
 }
 function driveStart(o={}){
   if(location.protocol==="file:"){openDrv();return setD("file:// で直接開いた状態ではGoogleログインを使えません。GitHub Pagesまたは http://localhost で開いてください。",1)}
   const d=$("#drv");
   if(d.open){const raw=$("#fid").value.trim();if(raw){const id=parseFid(raw);if(!id)return setD("フォルダのURLまたはIDとして認識できませんでした。",1);LS.set(FK,id);$("#fid").value=id}}
-  if(!LS.get(FK)){openDrv();return setD("先にフォルダのURLまたはIDを入力してください。",1)}
-  openDrv(); driveRun(LS.get(FK),o);
+  if(!LS.get(FK)){if(o.auto)return;openDrv();return setD("先にフォルダのURLまたはIDを入力してください。",1)}
+  if(!o.auto) openDrv();
+  driveRun(LS.get(FK),o);
 }
 document.querySelectorAll(".drvgo").forEach(b=>b.onclick=()=>driveStart());
 $("#drvcfg").onclick=()=>{openDrv();setD("")};
@@ -679,6 +718,7 @@ $("#fsave").onclick=()=>{const id=parseFid($("#fid").value);
   if(!id){$("#fnote").textContent="フォルダのURLまたはIDとして認識できませんでした。例: https://drive.google.com/drive/folders/xxxxxxxx";return}
   $("#fid").value=id; $("#fnote").textContent=LS.set(FK,id)?"保存しました（"+id.slice(0,4)+"…"+id.slice(-4)+"）。次回からは「Driveから読み込む」だけで進めます。":"保存できませんでした（ブラウザの保存が無効の可能性があります）。"};
 $("#fdel").onclick=()=>{try{localStorage.removeItem(FK)}catch(e){}$("#fid").value="";$("#fnote").textContent="フォルダIDを削除しました。"};
+if(location.protocol!=="file:"&&LS.get(FK)) driveStart({auto:1});
 </script>
 <script>
 "use strict";
