@@ -700,7 +700,7 @@ async function driveRun(fid,o){
         const YT="https://www.googleapis.com/youtube/v3/",H={Authorization:"Bearer "+t};
         let pls=[],pt="";
         for(let i=0;i<5;i++){const r=await fetch(YT+"playlists?part=snippet&mine=true&maxResults=50"+(pt?"&pageToken="+pt:""),{headers:H});
-          if(!r.ok)throw 0;const j=await r.json();pls=pls.concat(j.items||[]);pt=j.nextPageToken;if(!pt)break}
+          if(!r.ok){if(r.status===401||r.status===403){tok=null;try{localStorage.removeItem("yta_tok")}catch(_){}}throw 0}const j=await r.json();pls=pls.concat(j.items||[]);pt=j.nextPageToken;if(!pt)break}
         const out=[];
         for(const pl of pls){let ids=[],tk="";
           for(let i=0;i<40;i++){const r=await fetch(YT+"playlistItems?part=contentDetails&maxResults=50&playlistId="+encodeURIComponent(pl.id)+(tk?"&pageToken="+tk:""),{headers:H});
