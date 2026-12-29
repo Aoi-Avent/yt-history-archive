@@ -589,7 +589,7 @@ $("#file").parentElement.addEventListener("click",async e=>{
   catch(err){if(err.name!=="AbortError")fail("ファイル選択に失敗しました。JSONを画面へドロップして読み込んでください。")}});
 
 /* ---------- Google Drive連携 ---------- */
-const CID="331082631376-i59ad9fm9uc6sshdfub4ndaptuoa8sti.apps.googleusercontent.com",SCOPE="https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file",FK="yta_drive_folder",DAPI="https://www.googleapis.com/drive/v3/files",PREF=/^watch-history.*\.json$/i;
+const CID="331082631376-i59ad9fm9uc6sshdfub4ndaptuoa8sti.apps.googleusercontent.com",SCOPE="https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/youtube.readonly",FK="yta_drive_folder",DAPI="https://www.googleapis.com/drive/v3/files",PREF=/^watch-history.*\.json$/i;
 let tok=null,tc=null,pend=null,dbusy=false;
 const gsiReady=new Promise(res=>{
   if(location.protocol==="file:") return res(false);
@@ -695,6 +695,21 @@ async function driveRun(fid,o){
     if(pf){try{const pr=await fetch(`${DAPI}/${encodeURIComponent(pf.id)}?alt=media&supportsAllDrives=true`,{headers:{Authorization:"Bearer "+t}});
       if(pr.ok){const pd=await pr.json();
         if(window.plAutoApply)window.plAutoApply(pd);else LS.set("yta_pl_auto",JSON.stringify(pd));}}catch(e){}}
+    try{const last=+LS.get("yta_pl_api_at")||0;
+      if(Date.now()-last>6*3600*1000){
+        const YT="https://www.googleapis.com/youtube/v3/",H={Authorization:"Bearer "+t};
+        let pls=[],pt="";
+        for(let i=0;i<5;i++){const r=await fetch(YT+"playlists?part=snippet&mine=true&maxResults=50"+(pt?"&pageToken="+pt:""),{headers:H});
+          if(!r.ok)throw 0;const j=await r.json();pls=pls.concat(j.items||[]);pt=j.nextPageToken;if(!pt)break}
+        const out=[];
+        for(const pl of pls){let ids=[],tk="";
+          for(let i=0;i<40;i++){const r=await fetch(YT+"playlistItems?part=contentDetails&maxResults=50&playlistId="+encodeURIComponent(pl.id)+(tk?"&pageToken="+tk:""),{headers:H});
+            if(!r.ok)break;const j=await r.json();
+            (j.items||[]).forEach(it=>{const v=it.contentDetails&&it.contentDetails.videoId;if(v&&!ids.includes(v))ids.push(v)});
+            tk=j.nextPageToken;if(!tk)break}
+          out.push({n:pl.snippet.title,ids,pid:pl.id});}
+        if(out.length&&window.plAutoApply){window.plAutoApply({playlists:out,keepMissing:true});LS.set("yta_pl_api_at",String(Date.now()))}
+      }}catch(e){}
   }catch(e){
     if(o.auto){
       const cached=await cacheGet();
@@ -817,7 +832,8 @@ window.plAutoApply=function(pd){
   const auto=pd.playlists.filter(p=>p&&p.n&&Array.isArray(p.ids)).map(p=>({n:p.n,ids:p.ids.filter(id=>IDRE.test(id)),src:"auto",pid:p.pid||"",at:Date.now()}));
   if(!auto.length)return;
   const names=new Set(auto.map(p=>p.n));
-  PL=PL.filter(p=>p.src!=="auto"&&!names.has(p.n)).concat(auto);
+  PL=PL.filter(p=>!names.has(p.n)&&(p.src!=="auto"||pd.keepMissing)).concat(auto);
+  PL.sort((a,b)=>b.ids.length-a.ids.length);
   plStubs();plSave();plSelUpdate();plUi();
 };
 try{const pendAuto=LS.get("yta_pl_auto");if(pendAuto){window.plAutoApply(JSON.parse(pendAuto));localStorage.removeItem("yta_pl_auto")}}catch(e){}
