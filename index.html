@@ -691,6 +691,10 @@ async function driveRun(fid,o){
     if(!fs.length) throw {code:"empty"};
     if(o.pick) return showPick(fs,false);
     await driveLoad(pickLatest(fs),t,fs.length);
+    const pf=fs.find(f=>/^playlists_latest\.json$/i.test(f.name));
+    if(pf){try{const pr=await fetch(`${DAPI}/${encodeURIComponent(pf.id)}?alt=media&supportsAllDrives=true`,{headers:{Authorization:"Bearer "+t}});
+      if(pr.ok){const pd=await pr.json();
+        if(window.plAutoApply)window.plAutoApply(pd);else LS.set("yta_pl_auto",JSON.stringify(pd));}}catch(e){}}
   }catch(e){
     if(o.auto){
       const cached=await cacheGet();
@@ -806,8 +810,17 @@ function plSelUpdate(){
   plList();
 }
 function plList(){
-  $("#plist").innerHTML=PL.length?PL.map((p,i)=>`<div class="row"><span>${esc(p.n)} <span class="note">${p.ids.length}本・${p.src==="api"?"URL取得":p.src==="paste"?"貼り付け":"CSV"}</span></span><span><button data-show="${i}">表示</button> <button data-del="${i}">削除</button></span></div>`).join(""):'<div class="note">まだありません。</div>';
+  $("#plist").innerHTML=PL.length?PL.map((p,i)=>`<div class="row"><span>${esc(p.n)} <span class="note">${p.ids.length}本・${p.src==="api"?"URL取得":p.src==="paste"?"貼り付け":p.src==="auto"?"自動更新":"CSV"}</span></span><span><button data-show="${i}">表示</button> <button data-del="${i}">削除</button></span></div>`).join(""):'<div class="note">まだありません。</div>';
 }
+window.plAutoApply=function(pd){
+  if(!pd||!Array.isArray(pd.playlists))return;
+  const auto=pd.playlists.filter(p=>p&&p.n&&Array.isArray(p.ids)).map(p=>({n:p.n,ids:p.ids.filter(id=>IDRE.test(id)),src:"auto",pid:p.pid||"",at:Date.now()}));
+  if(!auto.length)return;
+  const names=new Set(auto.map(p=>p.n));
+  PL=PL.filter(p=>p.src!=="auto"&&!names.has(p.n)).concat(auto);
+  plStubs();plSave();plSelUpdate();plUi();
+};
+try{const pendAuto=LS.get("yta_pl_auto");if(pendAuto){window.plAutoApply(JSON.parse(pendAuto));localStorage.removeItem("yta_pl_auto")}}catch(e){}
 function plShow(n){plCur=n;$("#plsel").value=n;if(n){plEnsure();$("#so").value="pl"}else if($("#so").value==="pl")$("#so").value="recent";apply()}
 function plEnsure(){if(!vids.length){["#q","#yr","#mo","#so","#selbtn"].forEach(s=>$(s).disabled=false);$("#drop").hidden=true;$("#grid").hidden=false}}
 const pm=(h,err)=>$("#pmsg").insertAdjacentHTML("beforeend",`<div class="${err?"err":"note"}" style="margin:6px 0">${h}</div>`);
