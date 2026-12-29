@@ -602,13 +602,14 @@ const setD=(h,err)=>{$("#dst").innerHTML=h?`<div class="${err?"err":"note"}" sty
 const dbtn=b=>document.querySelectorAll("#dgo,#dpick,#dok,.drvgo").forEach(e=>e.disabled=b);
 function openDrv(){const d=$("#drv");if(!d.open){d.showModal();$("#fid").value=LS.get(FK)||"";$("#fnote").textContent=LS.get(FK)?"保存済みのフォルダを使います。":"フォルダのURLを貼ると、IDを自動で取り出します。"}}
 async function getToken(prompt=""){
+  if(!tok){try{const v=JSON.parse(LS.get("yta_tok")||"null");if(v&&v.t&&Date.now()<v.exp-60000)tok=v}catch(e){}}
   if(tok&&Date.now()<tok.exp-60000) return tok.t;
   await gsiReady;
   return new Promise((res,rej)=>{
     if(!(window.google&&google.accounts&&google.accounts.oauth2)) return rej({code:"gsi"});
     pend={res,rej};
     if(!tc) tc=google.accounts.oauth2.initTokenClient({client_id:CID,scope:SCOPE,
-      callback:r=>{const p=pend;pend=null;if(!p)return;if(r.error)return p.rej({code:"tok",error:r.error});tok={t:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000};p.res(tok.t)},
+      callback:r=>{const p=pend;pend=null;if(!p)return;if(r.error)return p.rej({code:"tok",error:r.error});tok={t:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000};LS.set("yta_tok",JSON.stringify(tok));p.res(tok.t)},
       error_callback:e=>{const p=pend;pend=null;if(p)p.rej({code:"pop",type:e&&e.type})}});
     tc.requestAccessToken(prompt?{prompt}:{});
   });
@@ -628,7 +629,7 @@ function dmsg(e){
   if(e.code==="tok")return e.error==="access_denied"?"アクセスが許可されませんでした。テストユーザーに登録したアカウントでログインしたか、「許可」を押したか確認してください。":"ログインに失敗しました（"+esc(e.error)+"）。";
   if(e.code==="net")return "Googleとの通信に失敗しました。ネットワークを確認してもう一度お試しください。";
   if(e.code==="api"){
-    if(e.st===401){tok=null;return "ログインの有効期限が切れました（約1時間）。もう一度ボタンを押してください。"}
+    if(e.st===401){tok=null;try{localStorage.removeItem("yta_tok")}catch(_){}return "ログインの有効期限が切れました（約1時間）。もう一度ボタンを押してください。"}
     if(e.st===404)return "フォルダまたはファイルが見つかりません。IDが正しいか、ログイン中のアカウントに共有されているか確認してください。";
     if(e.st===403)return "アクセスが拒否されました（"+esc(e.reason||"403")+"）。Drive APIの有効化、フォルダの共有、テストユーザー登録を確認してください。"+(e.msg?`<div class="note">${esc(e.msg)}</div>`:"");
     if(e.st===429)return "リクエストが多すぎます。少し待ってから再試行してください。";
