@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>YouTube要約 — 視聴ログ</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https://i.ytimg.com data:; connect-src https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https://i.ytimg.com data:; connect-src https://generativelanguage.googleapis.com https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <style>
 :root{color-scheme:dark;--bg:#0f0f0f;--panel:#1f1f1f;--line:#303030;--text:#f1f1f1;--muted:#aaa;--accent:#ff0033;--red:#ff0033}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,"Hiragino Kaku Gothic ProN","Yu Gothic UI",sans-serif}
@@ -72,7 +72,7 @@ a{color:var(--accent)}details summary{cursor:pointer;color:var(--muted);font-siz
 <script>
 const $=s=>document.querySelector(s);
 const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
-const DEFAULT_KEY="AIzaSyBb-ZAcmLCWOGS8wF-TlgaxbHXgEJjTHjQ";
+const RELAY_URL="https://script.google.com/macros/s/AKfycby96n5fZL58ozi5qiklZOBHC2VKqPiXwiLf76OSQHBpQdWga85ikD4g1puPvnJ_Lj-YWg/exec",RELAY_TOKEN="VJlMTwMxviPCdq8YYzDgdxH3QCg0qS0P";
 $("#key").value=LS.get("yta_key")||"";
 $("#model").value=LS.get("yta_model")||"gemini-3.5-flash-lite";
 $("#key").onchange=e=>LS.set("yta_key",e.target.value.trim());
@@ -94,17 +94,25 @@ async function run(){
  const id=vid($("#url").value.trim());
  const st=$("#status");
  if(!id){st.textContent="有効なYouTube動画URLを貼ってください。";return}
- const key=$("#key").value.trim()||DEFAULT_KEY,model=$("#model").value.trim()||"gemini-3.5-flash-lite";
- if(!key){st.textContent="設定からGemini APIキーを入力してください。";return}
+ const key=$("#key").value.trim(),model=$("#model").value.trim()||"gemini-3.5-flash-lite";
  $("#go").disabled=true;st.textContent="要約しています…（長い動画は時間がかかります）";
  const t0=Date.now();
+ const prompt=PROMPT[$("#len").value]($("#lang").value)+"\n最初の一行目に動画タイトルを書いてください。";
  try{
-  const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},
-   body:JSON.stringify({contents:[{parts:[{file_data:{file_uri:"https://www.youtube.com/watch?v="+id,mime_type:"video/*"}},{text:PROMPT[$("#len").value]($("#lang").value)+"\n最初の一行目に動画タイトルを書いてください。"}]}]})});
-  const data=await res.json().catch(()=>({}));
-  if(!res.ok)throw new Error((data.error&&data.error.message)||("エラー "+res.status));
-  const c=data.candidates&&data.candidates[0];
-  const text=c&&c.content&&c.content.parts?c.content.parts.map(p=>p.text||"").join("").trim():"";
+  let text;
+  if(key){
+   const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},
+    body:JSON.stringify({contents:[{parts:[{file_data:{file_uri:"https://www.youtube.com/watch?v="+id,mime_type:"video/*"}},{text:prompt}]}]})});
+   const data=await res.json().catch(()=>({}));
+   if(!res.ok)throw new Error((data.error&&data.error.message)||("エラー "+res.status));
+   const c=data.candidates&&data.candidates[0];
+   text=c&&c.content&&c.content.parts?c.content.parts.map(p=>p.text||"").join("").trim():"";
+  }else{
+   const res=await fetch(RELAY_URL,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({token:RELAY_TOKEN,id,prompt})});
+   const data=await res.json().catch(()=>({}));
+   if(data.error)throw new Error(data.error);
+   text=(data.text||"").trim();
+  }
   if(!text)throw new Error("要約テキストが空でした");
   show(id,text);
   const title=text.split("\n")[0].replace(/^#+\s*/,"").slice(0,80)||id;
