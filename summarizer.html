@@ -95,7 +95,7 @@ async function run(){
  const st=$("#status");
  if(!id){st.textContent="有効なYouTube動画URLを貼ってください。";return}
  const key=$("#key").value.trim()||DEFAULT_KEY,model=$("#model").value.trim()||"gemini-3.5-flash-lite";
- if(!key||key==="AIzaSyBb-ZAcmLCWOGS8wF-TlgaxbHXgEJjTHjQ"){st.textContent="設定からGemini APIキーを入力してください。";return}
+ if(!key){st.textContent="設定からGemini APIキーを入力してください。";return}
  $("#go").disabled=true;st.textContent="要約しています…（長い動画は時間がかかります）";
  const t0=Date.now();
  try{
