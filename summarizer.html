@@ -55,7 +55,7 @@ a{color:var(--accent)}details summary{cursor:pointer;color:var(--muted);font-siz
 <details>
 <summary>設定（Gemini APIキー・モデル）</summary>
 <div style="margin-top:12px">
-<label for="key">Gemini APIキー（このブラウザにだけ保存されます。視聴ログと共通）</label>
+<label for="key">Gemini APIキー（任意。空欄ならサイト既定のキーを使います。入力した場合はこのブラウザにだけ保存）</label>
 <input id="key" type="password" autocomplete="off">
 <label for="model" style="margin-top:12px">モデル</label>
 <input id="model" type="text" autocomplete="off">
@@ -72,6 +72,7 @@ a{color:var(--accent)}details summary{cursor:pointer;color:var(--muted);font-siz
 <script>
 const $=s=>document.querySelector(s);
 const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const DEFAULT_KEY="AIzaSyBb-ZAcmLCWOGS8wF-TlgaxbHXgEJjTHjQ";
 $("#key").value=LS.get("yta_key")||"";
 $("#model").value=LS.get("yta_model")||"gemini-3.5-flash-lite";
 $("#key").onchange=e=>LS.set("yta_key",e.target.value.trim());
@@ -93,8 +94,8 @@ async function run(){
  const id=vid($("#url").value.trim());
  const st=$("#status");
  if(!id){st.textContent="有効なYouTube動画URLを貼ってください。";return}
- const key=$("#key").value.trim(),model=$("#model").value.trim()||"gemini-3.5-flash-lite";
- if(!key){st.textContent="設定からGemini APIキーを入力してください（視聴ログで入力済みなら自動で入ります）。";return}
+ const key=$("#key").value.trim()||DEFAULT_KEY,model=$("#model").value.trim()||"gemini-3.5-flash-lite";
+ if(!key||key==="AIzaSyBb-ZAcmLCWOGS8wF-TlgaxbHXgEJjTHjQ"){st.textContent="設定からGemini APIキーを入力してください。";return}
  $("#go").disabled=true;st.textContent="要約しています…（長い動画は時間がかかります）";
  const t0=Date.now();
  try{
