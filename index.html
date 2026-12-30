@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>視聴ログ</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://accounts.google.com; style-src 'unsafe-inline' https://accounts.google.com; img-src https://i.ytimg.com data: blob:; connect-src https://generativelanguage.googleapis.com https://www.googleapis.com https://accounts.google.com; frame-src https://accounts.google.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://accounts.google.com; style-src 'unsafe-inline' https://accounts.google.com; img-src https://i.ytimg.com data: blob:; connect-src https://generativelanguage.googleapis.com https://www.googleapis.com https://accounts.google.com https://script.google.com https://script.googleusercontent.com https://www.youtube.com; frame-src https://accounts.google.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <style>
 :root{--bg:#0f0f0f;--bg2:#212121;--bg3:#272727;--tx:#f1f1f1;--tx2:#aaa;--ac:#3ea6ff;--ok:#2ba640;--red:#f00;--bd:rgba(255,255,255,.1)}
@@ -82,7 +82,7 @@ dialog h3{margin-top:14px}#csys label,#xd label{margin:6px 0}
         <h5>読み込み</h5>
         <button class="pri drvgo">Driveから読み込む</button><label class="btn" style="margin:0">JSONファイルを選ぶ<input id="file" type="file" accept=".json,application/json" hidden></label><button id="drvcfg">Drive設定</button>
         <h5>整理・書き出し</h5>
-        <button id="plbtn">再生リストの読込・管理</button><button id="catbtn">AIカテゴリ分け</button><button id="qbtn">全期間カテゴリ分け</button><button id="listbtn">要約一覧</button><button id="xbtn">書き出し</button>
+        <button id="plbtn">再生リストの読込・管理</button><button id="catbtn">AIカテゴリ分け</button><button id="qbtn">全期間カテゴリ分け</button><button id="usbtn2">URLから要約</button><button id="listbtn">要約一覧</button><button id="xbtn">書き出し</button>
         <h5>利用状況</h5>
         <button id="usagebtn" title="利用上限・利用状況">今日0本</button>
       </div></div>
@@ -96,7 +96,7 @@ dialog h3{margin-top:14px}#csys label,#xd label{margin:6px 0}
     <select id="so" aria-label="並び替え" disabled>
       <option value="recent">最近見た順</option><option value="count">よく見た順</option><option value="old">古い順</option><option value="pl">再生リストの並び</option>
     </select>
-    <button id="selbtn" disabled>選択</button>
+    <button id="selbtn" disabled>選択</button><button id="usbtn">URLから要約</button>
   </div>
   <div class="hd3" id="hd3"><b id="cnt"></b><span id="act"></span><span id="svbtn"></span></div>
   <div id="ssrow"></div>
@@ -119,6 +119,20 @@ dialog h3{margin-top:14px}#csys label,#xd label{margin:6px 0}
 <div id="bar"><div class="row"><b id="bn"></b><button id="selall">絞り込み結果から選択（上限500）</button><button class="pri" id="runb">一括要約を開始</button><button id="clr">選択解除</button></div><details id="barset"><summary>要約の設定（レベル・並行数・要約済みの扱い）</summary><div class="row"><span class="note" style="margin:0">レベル <select id="blv" aria-label="要約レベル"></select></span><label><input type="checkbox" id="skipdone" checked> このレベルで要約済み<span id="bdone">0</span>本を除く</label><span class="note" style="margin:0">並行数 <input id="conc" class="f" type="number" min="1" max="5" value="3" style="width:56px;display:inline-block"></span></div></details></div>
 <dialog id="bd"><div class="row" style="justify-content:space-between"><b>一括要約・要約一覧</b><button id="bclose">閉じる</button></div><div id="bp"></div><div id="bl"></div></dialog>
 
+<dialog id="usd" aria-label="URLから要約">
+  <div class="row" style="justify-content:space-between"><b>URLから要約</b><button id="usclose">閉じる</button></div>
+  <p class="note">視聴履歴にまだ反映されていない動画も、URLを貼れば要約できます。要約は動画IDで保存されるので、後から履歴に入ったときもそのまま紐づきます。</p>
+  <label for="usurl">YouTube動画のURL（または動画ID）</label>
+  <input class="f" id="usurl" type="url" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off">
+  <div class="row" style="margin-top:10px">
+    <span class="note" style="margin:0">詳しさ <select id="uslv" aria-label="要約レベル"></select></span>
+    <span class="note" style="margin:0">言語 <select id="uslang" aria-label="要約の言語"><option value="ja">日本語</option><option value="en">English</option></select></span>
+    <button class="pri" id="usgo">要約する</button>
+  </div>
+  <div class="note" id="usnote"></div>
+  <div id="usout"></div>
+  <div id="usrecent"></div>
+</dialog>
 <dialog id="drv" aria-label="Google Drive">
   <div class="row" style="justify-content:space-between"><b>Google Driveから読み込む</b><button id="dclose">閉じる</button></div>
   <label for="fid">フォルダのURLまたはID（このブラウザのlocalStorageにだけ保存）</label>
@@ -556,7 +570,7 @@ $("#runb").onclick=()=>runBatch();
 function entries(){
   const o=[];
   try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith("yta_sum_")){try{const c=JSON.parse(localStorage.getItem(k)),[id,l]=k.slice(8).split(":"),lv=LK[l]?l:"std",v=byId.get(id)||(window.stubGet&&stubGet(id));
-    o.push({id,level:lv,levelName:lvn(lv),url:"https://www.youtube.com/watch?v="+id,title:v&&v.t||"",channel:v&&v.ch||"",model:c.model,at:c.at,summary:c.text})}catch(e){}}}}catch(e){}
+    o.push({id,level:lv,levelName:lvn(lv),url:"https://www.youtube.com/watch?v="+id,title:(v&&v.t)||c.title||"",channel:(v&&v.ch)||c.channel||"",model:c.model,at:c.at,summary:c.text})}catch(e){}}}}catch(e){}
   return o.sort((a,b)=>b.at-a.at);
 }
 function dl(name,mime,text){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
@@ -570,6 +584,86 @@ function renderList0(){
 function openList(){renderList();const b=$("#bd");if(!b.open)b.showModal()}
 $("#listbtn").onclick=()=>{$("#bp").innerHTML="";openList()};
 $("#bclose").onclick=()=>$("#bd").close();
+/* ---------- URLから要約（履歴外の動画） ---------- */
+const RELAY_URL="https://script.google.com/macros/s/AKfycby96n5fZL58ozi5qiklZOBHC2VKqPiXwiLf76OSQHBpQdWga85ikD4g1puPvnJ_Lj-YWg/exec",RELAY_TOKEN="VJlMTwMxviPCdq8YYzDgdxH3QCg0qS0P";
+const usVid=u=>{const m=String(u).trim().match(/(?:watch\?v=|youtu\.be\/|shorts\/|live\/|embed\/)([\w-]{11})/)||String(u).trim().match(/^([\w-]{11})$/);return m?m[1]:null};
+const US_EN={brief:"In 1-2 sentences, say what this video is about. No bullets, headings, or timestamps.",
+std:"Summarize this video in English. Format: first line, the overall picture in one sentence. Then 3-5 bullet points, each starting with a [mm:ss] timestamp of the relevant scene. No preamble or headings. If you cannot confirm the video content, say only that.",
+detail:"Summarize this video in detail in English. Start with the overall picture in 2-3 sentences. Then divide the flow into chapters, each starting with a '## [mm:ss] Chapter title' heading followed by bullet points. Include important statements (paraphrased), numbers, dates, amounts, and proper nouns. End with '## Summary' with 3-5 takeaways. Aim for 4-10 chapters depending on length.",
+full:"Summarize this video thoroughly in English so someone who has not watched it can almost reconstruct it. Start with the overall picture, speakers, and themes in 3-5 sentences. Then chronological chapters with '## [mm:ss] Chapter title' headings and bullets, each item starting with [mm:ss], 5-10 items per chapter, as many timestamps as possible. Include claims, reasons, evidence, numbers, proper nouns, definitions, steps, examples, Q&A, and conclusions. End with '## Summary' (5-8 points) and '## Notes'. Keep items concise for long videos and always finish the summary."};
+const usPrompt=(lv,lang)=>lang==="en"?US_EN[LK[lv]?lv:"std"]:LK[LK[lv]?lv:"std"].p;
+let usCur=null;
+function usNote(){$("#usnote").textContent=(LS.get("yta_key")||"").trim()?"自分のGemini APIキーで直接要約します。":"APIキー未入力のため、中継サーバー経由で要約します（1日200回まで）。"}
+function usShow(id,c,fromCache){
+  usCur={id,text:c.text};
+  $("#usout").innerHTML=`<div style="margin-top:12px"><a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener"><img alt="" src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;background:var(--bg3)" onerror="this.style.display='none'"></a></div>`
+   +(c.title?`<h3 style="margin:10px 0 0">${esc(c.title)}</h3>`:"")
+   +`<div id="ussum" style="line-height:1.75">${render(c.text,id)}</div>`
+   +`<div class="note">${fromCache?"保存済みの要約を表示（APIは使っていません）":"要約を保存しました"}・レベル: ${esc(lvn(c.lv))}・モデル: ${esc(c.model||"")}${c.ms?`・所要${(c.ms/1000).toFixed(1)}秒`:""}・${new Date(c.at).toLocaleString("ja-JP")}${byId.has(id)?"・視聴履歴にもあります":"・履歴にはまだありません（入ったら自動で紐づきます）"}</div>`
+   +(c.unsaved?'<div class="err" style="margin-top:6px">ブラウザの保存容量が上限のため保存できませんでした。</div>':"")
+   +`<div class="row" style="margin-top:10px"><button id="uscopy">コピー</button><button id="usdl">Markdownで保存</button><button id="usopen">YouTubeで開く</button><button id="usre">再要約する</button></div>`;
+  $("#uscopy").onclick=()=>navigator.clipboard.writeText(usCur.text);
+  $("#usdl").onclick=()=>dl("summary-"+id+".md","text/markdown",(c.title?"# "+c.title+"\n\n":"")+c.text+"\n");
+  $("#usopen").onclick=()=>window.open("https://www.youtube.com/watch?v="+id,"_blank");
+  $("#usre").onclick=()=>usRun(true);
+}
+function usRecent(){
+  let h=[];try{h=JSON.parse(LS.get("yta_sumhist")||"[]")}catch(e){}
+  $("#usrecent").innerHTML=h.length?`<h3>最近のURL要約</h3>`+h.slice(-10).reverse().map(e=>`<div class="row" style="margin:6px 0;cursor:pointer" data-usid="${esc(e.id)}"><img alt="" src="https://i.ytimg.com/vi/${esc(e.id)}/mqdefault.jpg" style="width:96px;border-radius:8px"><span>${esc(e.title||e.id)}<br><span class="note">${new Date(e.at).toLocaleString("ja-JP")}</span></span></div>`).join(""):"";
+  $("#usrecent").querySelectorAll("[data-usid]").forEach(el=>el.onclick=()=>{const id=el.dataset.usid;$("#usurl").value="https://www.youtube.com/watch?v="+id;
+    const lv=$("#uslv").value,c=cached(id,lv)||LV.map(l=>cached(id,l.k)).find(Boolean);
+    if(c)usShow(id,c,true);else usRun(false);});
+}
+async function usMeta(id){try{const r=await fetch("https://www.youtube.com/oembed?url="+encodeURIComponent("https://www.youtube.com/watch?v="+id)+"&format=json");if(r.ok){const d=await r.json();return{title:d.title||"",channel:d.author_name||""}}}catch(e){}return{}}
+async function usRun(force){
+  const id=usVid($("#usurl").value),lv=$("#uslv").value,lang=$("#uslang").value;
+  if(!id){$("#usout").innerHTML='<div class="err" style="margin-top:10px">有効なYouTube動画URL（または動画ID）を貼ってください。</div>';return}
+  if(!force){const c=cached(id,lv);if(c){usShow(id,c,true);return}}
+  const key=(LS.get("yta_key")||"").trim(),model=(LS.get("yta_model")||"gemini-3.5-flash-lite").trim();
+  const bk=id+"|"+lv;if(busy.has(bk))return;busy.add(bk);
+  $("#usgo").disabled=true;const t0=Date.now();
+  const paint=()=>{$("#usout").innerHTML=`<div class="note" style="margin-top:10px">「${esc(lvn(lv))}」で要約中… ${Math.floor((Date.now()-t0)/1000)}秒（${key?"自分のキーで直接":"中継サーバー経由"}）</div>`};
+  paint();const tm=setInterval(paint,1000);
+  try{
+    let text,usedModel=model;
+    if(key){text=await fetchSumPrompt(id,key,model,usPrompt(lv,lang))}
+    else{usedModel="中継サーバー";
+      const res=await fetch(RELAY_URL,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({token:RELAY_TOKEN,id,prompt:usPrompt(lv,lang)})});
+      const data=await res.json().catch(()=>({}));
+      if(data.error)throw new Error(data.error);
+      text=(data.text||"").trim();if(!text)throw new Error("要約テキストが空でした");}
+    const meta=await usMeta(id);
+    const c={text,model:usedModel,at:Date.now(),ms:Date.now()-t0,lv,...meta};
+    if(!LS.set(sKey(id,lv),JSON.stringify(c)))c.unsaved=1;
+    logAdd({id,ok:1,ms:c.ms,model:usedModel,at:c.at,n:1,src:"url",lv});
+    let h=[];try{h=JSON.parse(LS.get("yta_sumhist")||"[]")}catch(e){}
+    h=h.filter(e=>e.id!==id);h.push({id,title:meta.title||id,text,at:c.at});LS.set("yta_sumhist",JSON.stringify(h.slice(-30)));
+    clearInterval(tm);usShow(id,c,false);usRecent();
+  }catch(x){clearInterval(tm);logAdd({id,ok:0,ms:Date.now()-t0,model:key?model:"中継サーバー",st:x.st||0,msg:reason(x),at:Date.now(),n:1,src:"url",lv});
+    $("#usout").innerHTML=`<div class="err" style="margin-top:10px"><b>${x.st||"失敗"}</b> ${esc(reason(x))}<div class="note">${esc(x.message||"")}</div><button id="usrt" style="margin-top:8px">再試行</button></div>`;
+    $("#usrt").onclick=()=>usRun(true);
+  }finally{clearInterval(tm);busy.delete(bk);$("#usgo").disabled=false}
+}
+async function fetchSumPrompt(id,key,model,prompt){
+  let res,data;
+  try{res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},
+    body:JSON.stringify({contents:[{parts:[{file_data:{file_uri:"https://www.youtube.com/watch?v="+id,mime_type:"video/*"}},{text:prompt}]}]})});
+    data=await res.json().catch(()=>({}));if(window.usageRec)usageRec(res.status,data.usageMetadata,"sum")}
+  catch(e){const x=new Error("通信に失敗しました");x.st=0;throw x}
+  if(!res.ok){const e=data.error||{},x=new Error(e.message||"エラー");x.st=res.status;throw x}
+  if(data.promptFeedback&&data.promptFeedback.blockReason){const x=new Error("安全性ブロック: "+data.promptFeedback.blockReason);x.st=-1;throw x}
+  const c=data.candidates&&data.candidates[0],t=c&&c.content&&c.content.parts?c.content.parts.map(p=>p.text||"").join("").trim():"";
+  if(!t){const x=new Error("要約テキストが空でした"+(c&&c.finishReason?"（"+c.finishReason+"）":""));x.st=-1;throw x}
+  return t+(c.finishReason==="MAX_TOKENS"?"\n\n（※出力の上限に達したため、ここで途切れています。別のレベルで要約し直してください）":"");
+}
+$("#uslv").innerHTML=LV.map(l=>`<option value="${l.k}">${l.n}</option>`).join("");
+$("#uslv").value=LK[LS.get("yta_lv")]?LS.get("yta_lv"):"std";
+function openUs(){usNote();usRecent();const d=$("#usd");if(!d.open)d.showModal();setTimeout(()=>$("#usurl").focus(),50)}
+$("#usbtn").onclick=openUs;$("#usbtn2").onclick=openUs;
+$("#usclose").onclick=()=>$("#usd").close();
+$("#usgo").onclick=()=>usRun(false);
+$("#usurl").addEventListener("keydown",e=>{if(e.key==="Enter")usRun(false)});
+
 
 /* ---------- 前回のJSONを開く（File System Access API） ---------- */
 const FSA="showOpenFilePicker" in window;
