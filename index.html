@@ -191,6 +191,8 @@ dialog h3{margin-top:14px}#csys label,#xd label{margin:6px 0}
   <div class="note">全動画を、無料枠を守りながら毎日少しずつ分類します。止めても、ブラウザを閉じても、続きから再開できます（進捗は分類結果そのものから数えます）。</div>
   <label>分類する系統（複数選ぶと交互に進めます）</label><div id="qsys"></div>
   <label for="qpace">1日のペース</label><select id="qpace"></select>
+  <label style="color:var(--tx)"><input type="checkbox" id="qauto" checked> 429が出たら、案内された時刻まで待って自動で続きを進める</label>
+  <div class="note">1分前後の短い制限のときだけ自動で再開します。1日の上限に達したときは止まります。再開にはこのタブを開いたままにしてください（このダイアログは閉じても大丈夫です。止めるときは開き直してください）。</div>
   <details style="margin-top:8px"><summary>くわしく設定（上級者向け）</summary>
     <label for="qbat">1回の呼び出しで分類する本数</label><select id="qbat"><option value="50">50本（いちばん正確）</option><option value="100">100本（回数が半分）</option><option value="150">150本（回数が3分の1）</option></select>
     <div id="qbn" class="note"></div>
@@ -1095,16 +1097,20 @@ $("#cgo").onclick=()=>catRun();
 
 /* ---------- 4b. 全期間カテゴリ・再開できるキュー ---------- */
 const QK="yta_catq",PACE={100:"ゆっくり（1日100回）",200:"ふつう（1日200回）",500:"たっぷり（1日500回）"};
-let Q={v:1,sys:["std"],batch:50,order:"freq",daily:200,used:{},pause:0},qo=null,qjob=null,qmsg="";
+let Q={v:1,sys:["std"],batch:50,order:"freq",daily:200,used:{},pause:0,auto:1},qo=null,qjob=null,qmsg="";
 try{Object.assign(Q,JSON.parse(LS.get(QK)||"{}"))}catch(e){}
 const qsave=()=>LS.set(QK,JSON.stringify(Q)),qday=()=>new Date(Date.now()-8*36e5).toISOString().slice(0,10),qused=()=>Q.used[qday()]||0;
-const qwhen=t=>new Date(t).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
+const qwhen=t=>new Date(t).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"});
 function qOrder(){const k=Q.order+vids.length;if(qo&&qo.k===k)return qo;
   const a=vids.filter(v=>v.t),f={freq:(x,y)=>(y.n-x.n)||(y.last-x.last),recent:(x,y)=>y.last-x.last,old:(x,y)=>x.last-y.last}[Q.order]||((x,y)=>0);
   a.sort(f);const g=new Map();for(const v of a){const key=v.t+"|"+v.ch;if(!g.has(key))g.set(key,[]);g.get(key).push(v.id)}
   return qo={k,list:[...g.values()],no:vids.length-a.length}}
 function qStat(s){const C=cc(s);let d=0,t=0;for(const g of qOrder().list)for(const id of g){t++;if(C[id]!==undefined)d++}return{d,t}}
 function qNext(r){if(r&&r<600)return Date.now()+r*1000+2000;const d=new Date();d.setUTCHours(8,0,0,0);if(+d<=Date.now())d.setUTCDate(d.getUTCDate()+1);return +d}
+async function qWait(until,ctl){/* 429の案内時刻まで待つ。表示は1秒ごと、本体の待ちは1つのタイマー（タブが裏でも遅れにくい） */
+  const tick=()=>{const s=Math.max(0,Math.ceil((until-Date.now())/1000));qmsg=`429（無料枠の上限）のため待っています。${qwhen(until)}（あと約${s}秒）に自動で続きを進めます。「止める」でいつでも止められます。`;qRender()};
+  tick();const iv=setInterval(tick,1000);
+  try{await sleep(Math.max(0,until-Date.now()),ctl.signal)}finally{clearInterval(iv)}}
 function qRender(){
   const day=qday();Q.used={[day]:Q.used[day]||0};let rem=0,h="";
   for(const s of Object.keys(CATS)){const x=qStat(s);if(Q.sys.includes(s))rem+=x.t-x.d;
@@ -1121,11 +1127,13 @@ async function qRun(){
   if(qjob)return;const{key,model}=rdy();qmsg="";
   if(!key){qmsg="APIキーが未設定です。動画の詳細パネルの「Gemini設定」で入力してください。";return qRender()}
   if(!Q.sys.length){qmsg="系統を1つ以上選んでください。";return qRender()}
-  if(Date.now()<Q.pause){qmsg=`429の制限中です。${qwhen(Q.pause)}以降に再開してください。`;return qRender()}
+  const wait0=Q.pause-Date.now();
+  if(wait0>0&&!(Q.auto&&wait0<=600000)){qmsg=`429の制限中です。${qwhen(Q.pause)}以降に再開してください。`;return qRender()}
   const left=Q.daily-qused();if(left<=0){qmsg="今日の上限に達しています。明日続きから再開できます。";return qRender()}
-  if(!confirm(`今日は最大${left}回（約${left*Q.batch}本）まで分類を進めます。\nモデル: ${model}\n上限に達するか429が出たら自動で止まります。続きますか？`))return;
-  const ctl=new AbortController();qjob={ctl};let fails=0;qRender();
-  try{while(!qjob.stop){
+  if(!confirm(`今日は最大${left}回（約${left*Q.batch}本）まで分類を進めます。\nモデル: ${model}\n${Q.auto?"429が出たら、案内された時刻まで待って自動で続きを進めます（1日の上限のときは止まります）。":"上限に達するか429が出たら自動で止まります。"}\n続きますか？`))return;
+  const ctl=new AbortController();qjob={ctl};let fails=0,q429=0;qRender();
+  try{if(Date.now()<Q.pause){await qWait(Q.pause,ctl);if(qjob.stop)qmsg="止めました。ここまでの結果は保存済みです。";else{Q.pause=0;qsave();qmsg="";qRender()}}
+  while(!qjob.stop){
     if(qused()>=Q.daily){qmsg="今日の上限に達したので止めました。明日の続きから再開できます。";break}
     const st=Q.sys.map(s=>({s,...qStat(s)})).filter(x=>x.d<x.t).sort((a,b)=>a.d/a.t-b.d/b.t);
     if(!st.length){qmsg="選んだ系統はすべて完了しました。";break}
@@ -1134,17 +1142,24 @@ async function qRun(){
     Q.used[qday()]=qused()+1;qsave();let out;
     try{out=await catFetch(pick,s,key,model,ctl.signal)}catch(e){
       if(e.name==="AbortError"){qmsg="止めました。ここまでの結果は保存済みです。";break}
-      if(e.st===429){Q.pause=qNext(e.retry);qsave();qmsg=`429（無料枠の上限）が出たため、すぐ止めました。${qwhen(Q.pause)}以降に「今日の分を進める」で続きから再開できます。`;break}
+      if(e.st===429){Q.pause=qNext(e.retry);const w=Q.pause-Date.now();
+        if(Q.used[qday()]>0)Q.used[qday()]--;/* 弾かれた分は今日の回数に数えない */
+        qsave();
+        if(Q.auto&&e.retry&&e.retry<600&&w<=600000&&++q429<=5){await qWait(Q.pause,ctl);
+          if(qjob.stop){qmsg="止めました。ここまでの結果は保存済みです。";break}
+          Q.pause=0;qsave();qmsg="";qRender();continue}
+        qmsg=(q429>5?`429が続いたため止めました。`:`429（無料枠の上限）が出たため、すぐ止めました。`)+`${qwhen(Q.pause)}以降に「今日の分を進める」で続きから再開できます。`;break}
       if(e.st===404||e.st===403||(e.st===400&&/API key/i.test(e.message))){qmsg="止めました："+reason(e);break}
       if(++fails>=3){qmsg="失敗が続いたため止めました："+reason(e);break}
       await sleep(3000*fails,ctl.signal);continue}
-    fails=0;pick.forEach((p,i)=>{if(out[p.id]!==undefined)for(const id of grp[i])C[id]=out[p.id]});
+    fails=0;q429=0;pick.forEach((p,i)=>{if(out[p.id]!==undefined)for(const id of grp[i])C[id]=out[p.id]});
     if(!csave(s)){qmsg="ブラウザの保存容量が上限のため止めました。「分類結果を書き出す」で退避してから、不要なデータを整理してください。";break}
     qRender()}}
   finally{qjob=null;qsave();qRender();catUi(1);apply()}}
 $("#qsys").innerHTML=Object.keys(CATS).map(k=>`<label style="color:var(--tx)"><input type="checkbox" value="${k}"${Q.sys.includes(k)?" checked":""}> ${CATS[k].n}系（${CATS[k].a.length}個）</label>`).join("");
 $("#qsys").onchange=()=>{Q.sys=[...document.querySelectorAll("#qsys input:checked")].map(x=>x.value);qsave();qRender()};
-const qdisp=()=>{const p=$("#qpace");p.innerHTML=Object.keys(PACE).map(k=>`<option value="${k}">${PACE[k]}</option>`).join("")+(PACE[Q.daily]?"":`<option value="${Q.daily}">カスタム（${Q.daily}回）</option>`);p.value=Q.daily;$("#qday").value=Q.daily;$("#qbat").value=Q.batch;$("#qord").value=Q.order};
+const qdisp=()=>{const p=$("#qpace");p.innerHTML=Object.keys(PACE).map(k=>`<option value="${k}">${PACE[k]}</option>`).join("")+(PACE[Q.daily]?"":`<option value="${Q.daily}">カスタム（${Q.daily}回）</option>`);p.value=Q.daily;$("#qday").value=Q.daily;$("#qbat").value=Q.batch;$("#qord").value=Q.order;$("#qauto").checked=!!Q.auto};
+$("#qauto").onchange=()=>{Q.auto=$("#qauto").checked?1:0;qsave();qRender()};
 $("#qpace").onchange=()=>{Q.daily=+$("#qpace").value;qsave();qdisp();qRender()};
 $("#qday").onchange=()=>{Q.daily=Math.min(2000,Math.max(10,Math.round(+$("#qday").value)||200));qsave();qdisp();qRender()};
 $("#qbat").onchange=()=>{Q.batch=+$("#qbat").value;qsave();qRender()};
