@@ -191,8 +191,8 @@ dialog h3{margin-top:14px}#csys label,#xd label{margin:6px 0}
   <div class="note">全動画を、無料枠を守りながら毎日少しずつ分類します。止めても、ブラウザを閉じても、続きから再開できます（進捗は分類結果そのものから数えます）。</div>
   <label>分類する系統（複数選ぶと交互に進めます）</label><div id="qsys"></div>
   <label for="qpace">1日のペース</label><select id="qpace"></select>
-  <label style="color:var(--tx)"><input type="checkbox" id="qauto" checked> 429が出たら、案内された時刻まで待って自動で続きを進める</label>
-  <div class="note">1分前後の短い制限のときだけ自動で再開します。1日の上限に達したときは止まります。再開にはこのタブを開いたままにしてください（このダイアログは閉じても大丈夫です。止めるときは開き直してください）。</div>
+  <label style="color:var(--tx)"><input type="checkbox" id="qauto" checked> 429や1日の上限に当たったら、再開時刻まで待って自動で続きを進める</label>
+  <div class="note">1分前後の短い制限も、1日の上限（毎日17時ごろリセット）も、再開時刻まで待って自動で続きを進めます。何日かかっても、タブを開いたままなら毎日自分で再開します（このダイアログは閉じても大丈夫です。止めるときは開き直してください）。PCがスリープすると止まり、起きたときに再開します。</div>
   <details style="margin-top:8px"><summary>くわしく設定（上級者向け）</summary>
     <label for="qbat">1回の呼び出しで分類する本数</label><select id="qbat"><option value="50">50本（いちばん正確）</option><option value="100">100本（回数が半分）</option><option value="150">150本（回数が3分の1）</option></select>
     <div id="qbn" class="note"></div>
@@ -201,7 +201,7 @@ dialog h3{margin-top:14px}#csys label,#xd label{margin:6px 0}
     <div class="note">同じタイトル・同じチャンネルの動画は1本だけ送り、結果を共有します。分類済みの動画は送りません。</div>
   </details>
   <div id="qs" style="margin-top:10px"></div>
-  <div class="row" style="margin-top:8px"><button class="pri" id="qgo">今日の分を進める</button><button id="qstop" hidden>止める</button><button id="qexp">分類結果を書き出す</button></div>
+  <div class="row" style="margin-top:8px"><button class="pri" id="qgo">進め始める</button><button id="qstop" hidden>止める</button><button id="qexp">分類結果を書き出す</button></div>
 </dialog>
 <dialog id="sqd" aria-label="全期間要約">
   <div class="row" style="justify-content:space-between"><b>全期間要約（じわじわ進める）</b><button id="sqclose">閉じる</button></div>
@@ -211,14 +211,14 @@ dialog h3{margin-top:14px}#csys label,#xd label{margin:6px 0}
   <label for="sqord">進める順番</label><select id="sqord"><option value="freq">よく見る動画から</option><option value="recent">最近見た動画から</option><option value="old">古い動画から</option></select>
   <label for="sqday">1日の上限（本）</label><input type="number" id="sqday" min="1" max="2000" step="10">
   <label for="sqconc">並行数</label><select id="sqconc"><option value="1">1（いちばん穏やか）</option><option value="2">2</option><option value="3">3</option></select>
-  <label style="color:var(--tx)"><input type="checkbox" id="sqauto" checked> 429が出たら、案内された時刻まで待って自動で続きを進める</label>
-  <div class="note">1分前後の短い制限のときだけ自動で再開します。1日の上限に達したときは止まります。再開にはこのタブを開いたままにしてください（このダイアログは閉じても大丈夫です。止めるときは開き直してください）。PCがスリープすると止まります。</div>
+  <label style="color:var(--tx)"><input type="checkbox" id="sqauto" checked> 429や1日の上限に当たったら、再開時刻まで待って自動で続きを進める</label>
+  <div class="note">1分前後の短い制限も、1日の上限（毎日17時ごろリセット）も、再開時刻まで待って自動で続きを進めます。何日かかっても、タブを開いたままなら毎日自分で再開します（このダイアログは閉じても大丈夫です。止めるときは開き直してください）。PCがスリープすると止まり、起きたときに再開します。</div>
   <details style="margin-top:8px"><summary>教材系の内訳（専門・細かめ系のカテゴリで判定）</summary>
     <div class="note">チェックしたカテゴリを「教材系」として優先します。分類がまだの動画は後回しにし、分類が進むと教材系が自動で前に来ます。件数は分類済みの分だけです。</div>
     <div id="sqteach"></div>
   </details>
   <div id="sqs" style="margin-top:10px"></div>
-  <div class="row" style="margin-top:8px"><button class="pri" id="sqgo">今日の分を進める</button><button id="sqstop" hidden>止める</button><button id="sqfailreset">失敗の記録をリセット</button></div>
+  <div class="row" style="margin-top:8px"><button class="pri" id="sqgo">進め始める</button><button id="sqstop" hidden>止める</button><button id="sqfailreset">失敗の記録をリセット</button></div>
 </dialog>
 <dialog id="sd" aria-label="Drive同期とバックアップ">
   <div class="row" style="justify-content:space-between"><b>Drive同期・バックアップ</b><button id="sclose">閉じる</button></div>
@@ -1132,8 +1132,10 @@ function qOrder(){const k=Q.order+vids.length;if(qo&&qo.k===k)return qo;
   return qo={k,list:[...g.values()],no:vids.length-a.length}}
 function qStat(s){const C=cc(s);let d=0,t=0;for(const g of qOrder().list)for(const id of g){t++;if(C[id]!==undefined)d++}return{d,t}}
 function qNext(r){if(r&&r<600)return Date.now()+r*1000+2000;const d=new Date();d.setUTCHours(8,0,0,0);if(+d<=Date.now())d.setUTCDate(d.getUTCDate()+1);return +d}
-async function qWait(until,ctl,show){/* 429の案内時刻まで待つ。表示は1秒ごと、本体の待ちは1つのタイマー（タブが裏でも遅れにくい） */
-  const tick=()=>{const s=Math.max(0,Math.ceil((until-Date.now())/1000)),m=`429（無料枠の上限）のため待っています。${qwhen(until)}（あと約${s}秒）に自動で続きを進めます。「止める」でいつでも止められます。`;if(show)show(m);else{qmsg=m;qRender()}};
+async function qWait(until,ctl,show){/* 再開時刻まで待つ（短い429も1日の上限も）。本体の待ちは1つのタイマー、表示は長い待ちでは30秒ごと */
+  let last=0;const tick=()=>{const s=Math.max(0,Math.ceil((until-Date.now())/1000));if(s>600&&Date.now()-last<30000)return;last=Date.now();
+    const w=s>=3600?`約${Math.floor(s/3600)}時間${Math.floor(s%3600/60)}分`:s>=120?`約${Math.ceil(s/60)}分`:`約${s}秒`;
+    const m=`無料枠の上限のため待っています。${qwhen(until)}（あと${w}）に自動で続きを進めます。「止める」でいつでも止められます。`;if(show)show(m);else{qmsg=m;qRender()}};
   tick();const iv=setInterval(tick,1000);
   try{await sleep(Math.max(0,until-Date.now()),ctl.signal)}finally{clearInterval(iv)}}
 function qRender(){
@@ -1153,15 +1155,18 @@ async function qRun(){
   if(!key){qmsg="APIキーが未設定です。動画の詳細パネルの「Gemini設定」で入力してください。";return qRender()}
   if(!Q.sys.length){qmsg="系統を1つ以上選んでください。";return qRender()}
   const wait0=Q.pause-Date.now();
-  if(wait0>0&&!(Q.auto&&wait0<=600000)){qmsg=`429の制限中です。${qwhen(Q.pause)}以降に再開してください。`;return qRender()}
-  const left=Q.daily-qused();if(left<=0){qmsg="今日の上限に達しています。明日続きから再開できます。";return qRender()}
-  if(!confirm(`今日は最大${left}回（約${left*Q.batch}本）まで分類を進めます。\nモデル: ${model}\n${Q.auto?"429が出たら、案内された時刻まで待って自動で続きを進めます（1日の上限のときは止まります）。":"上限に達するか429が出たら自動で止まります。"}\n続きますか？`))return;
-  const ctl=new AbortController();qjob={ctl};let fails=0,q429=0;qRender();
+  if(wait0>0&&!Q.auto){qmsg=`429の制限中です。${qwhen(Q.pause)}以降に再開してください。`;return qRender()}
+  const left=Q.daily-qused();if(left<=0&&!Q.auto){qmsg="今日の上限に達しています。明日続きから再開できます。";return qRender()}
+  if(!confirm(`${left>0?`今日は最大${left}回（約${left*Q.batch}本）まで分類を進めます。`:"今日の上限にはすでに達しています。"}\nモデル: ${model}\n${Q.auto?"429や1日の上限に当たっても、再開時刻（毎日17時ごろ）まで待って自動で続きを進めます。終わるまで毎日繰り返します。タブを開いたままにしてください。":"上限に達するか429が出たら自動で止まります。"}\n続きますか？`))return;
+  const ctl=new AbortController();qjob={ctl};let fails=0,q429=0,q429L=0;qRender();
   try{if(Date.now()<Q.pause){await qWait(Q.pause,ctl);if(qjob.stop)qmsg="止めました。ここまでの結果は保存済みです。";else{Q.pause=0;qsave();qmsg="";qRender()}}
   while(!qjob.stop){
-    if(qused()>=Q.daily){qmsg="今日の上限に達したので止めました。明日の続きから再開できます。";break}
     const st=Q.sys.map(s=>({s,...qStat(s)})).filter(x=>x.d<x.t).sort((a,b)=>a.d/a.t-b.d/b.t);
     if(!st.length){qmsg="選んだ系統はすべて完了しました。";break}
+    if(qused()>=Q.daily){if(!Q.auto){qmsg="今日の上限に達したので止めました。明日の続きから再開できます。";break}
+      Q.pause=qNext();qsave();await qWait(Q.pause,ctl);
+      if(qjob.stop){qmsg="止めました。ここまでの結果は保存済みです。";break}
+      Q.pause=0;qsave();qmsg="";qRender();continue}
     const s=st[0].s,C=cc(s),pick=[],grp=[];
     for(const g of qOrder().list){if(g.some(id=>C[id]===undefined)){const v=byId.get(g[0]);pick.push({id:g[0],t:v.t,ch:v.ch});grp.push(g);if(pick.length>=Q.batch)break}}
     Q.used[qday()]=qused()+1;qsave();let out;
@@ -1170,14 +1175,15 @@ async function qRun(){
       if(e.st===429){Q.pause=qNext(e.retry);const w=Q.pause-Date.now();
         if(Q.used[qday()]>0)Q.used[qday()]--;/* 弾かれた分は今日の回数に数えない */
         qsave();
-        if(Q.auto&&e.retry&&e.retry<600&&w<=600000&&++q429<=5){await qWait(Q.pause,ctl);
+        const short=e.retry&&e.retry<600;
+        if(Q.auto&&(short?++q429<=5:++q429L<=2)){await qWait(Q.pause,ctl);
           if(qjob.stop){qmsg="止めました。ここまでの結果は保存済みです。";break}
           Q.pause=0;qsave();qmsg="";qRender();continue}
-        qmsg=(q429>5?`429が続いたため止めました。`:`429（無料枠の上限）が出たため、すぐ止めました。`)+`${qwhen(Q.pause)}以降に「今日の分を進める」で続きから再開できます。`;break}
+        qmsg=((q429>5||q429L>2)?`429が続いたため止めました。`:`429（無料枠の上限）が出たため、すぐ止めました。`)+`${qwhen(Q.pause)}以降に「進め始める」で続きから再開できます。`;break}
       if(e.st===404||e.st===403||(e.st===400&&/API key/i.test(e.message))){qmsg="止めました："+reason(e);break}
       if(++fails>=3){qmsg="失敗が続いたため止めました："+reason(e);break}
       await sleep(3000*fails,ctl.signal);continue}
-    fails=0;q429=0;pick.forEach((p,i)=>{if(out[p.id]!==undefined)for(const id of grp[i])C[id]=out[p.id]});
+    fails=0;q429=0;q429L=0;pick.forEach((p,i)=>{if(out[p.id]!==undefined)for(const id of grp[i])C[id]=out[p.id]});
     if(!csave(s)){qmsg="ブラウザの保存容量が上限のため止めました。「分類結果を書き出す」で退避してから、不要なデータを整理してください。";break}
     qRender()}}
   finally{qjob=null;qsave();qRender();catUi(1);apply()}}
@@ -1225,22 +1231,23 @@ async function sqRun(){
   if(sqjob)return;const{key,model}=rdy();sqmsg="";
   if(!key){sqmsg="APIキーが未設定です。動画の詳細パネルの「Gemini設定」で入力してください。";return sqRender()}
   const wait0=SQ.pause-Date.now();
-  if(wait0>0&&!(SQ.auto&&wait0<=600000)){sqmsg=`429の制限中です。${qwhen(SQ.pause)}以降に再開してください。`;return sqRender()}
-  const left=SQ.daily-sqUsed();if(left<=0){sqmsg="今日の上限に達しています。明日続きから再開できます。";return sqRender()}
+  if(wait0>0&&!SQ.auto){sqmsg=`429の制限中です。${qwhen(SQ.pause)}以降に再開してください。`;return sqRender()}
+  const left=SQ.daily-sqUsed();if(left<=0&&!SQ.auto){sqmsg="今日の上限に達しています。明日続きから再開できます。";return sqRender()}
   const x=sqStat();if(!x.target){sqmsg="対象の動画はすべて要約済みです。";return sqRender()}
   if(x.u>4.2e6){sqmsg="ブラウザの保存容量が上限に近いため始められません。保存先の拡張（IndexedDB化）が必要です。";return sqRender()}
-  if(!confirm(`今日は最大${left}本を「${lvn(SQ.lv)}」で要約します（対象の残り ${x.target.toLocaleString()}本）。\n並行数: ${SQ.conc} / モデル: ${model}\n${SQ.auto?"429が出たら、案内された時刻まで待って自動で続きを進めます（1日の上限のときは止まります）。":"上限に達するか429が出たら自動で止まります。"}\nカテゴリ分けと同じ無料枠を分け合います。続きますか？`))return;
+  if(!confirm(`${left>0?`今日は最大${left}本を「${lvn(SQ.lv)}」で要約します`:"今日の上限にはすでに達しています"}（対象の残り ${x.target.toLocaleString()}本）。\n並行数: ${SQ.conc} / モデル: ${model}\n${SQ.auto?"429や1日の上限に当たっても、再開時刻（毎日17時ごろ）まで待って自動で続きを進めます。終わるまで毎日繰り返します。タブを開いたままにしてください。":"上限に達するか429が出たら自動で止まります。"}\nカテゴリ分けと同じ無料枠を分け合います。続きますか？`))return;
   const ctl=new AbortController();sqjob={ctl,stop:false,act:new Map()};let q429=0,waitP=null,wake=null;
   try{wake=await navigator.wakeLock?.request("screen")}catch(e){}
   const tm=setInterval(sqRender,5000);sqRender();
   const show=m=>{sqmsg=m;sqRender()};
+  const waitUntil=t=>{if(!waitP)waitP=qWait(t,ctl,show).then(()=>{waitP=null;if(!sqjob.stop){SQ.pause=0;sqSave();sqmsg=""}});return waitP};
   async function worker(){
     while(!sqjob.stop){
-      if(sqUsed()>=SQ.daily){sqmsg="今日の上限に達したので止めました。明日の続きから再開できます。";return}
+      if(sqUsed()>=SQ.daily){if(!SQ.auto){sqmsg="今日の上限に達したので止めました。明日の続きから再開できます。";return}
+        SQ.pause=qNext();sqSave();await waitUntil(SQ.pause);continue}
       if(Date.now()<SQ.pause){
-        if(!(SQ.auto&&SQ.pause-Date.now()<=600000)){sqmsg=`429（無料枠の上限）のため止めました。${qwhen(SQ.pause)}以降に「今日の分を進める」で続きから再開できます。`;sqjob.stop=true;return}
-        if(!waitP)waitP=qWait(SQ.pause,ctl,show).then(()=>{waitP=null;if(!sqjob.stop){SQ.pause=0;sqSave();sqmsg=""}});
-        await waitP;continue}
+        if(!SQ.auto){sqmsg=`429（無料枠の上限）のため止めました。${qwhen(SQ.pause)}以降に「進め始める」で続きから再開できます。`;sqjob.stop=true;return}
+        await waitUntil(SQ.pause);continue}
       if(sqStat().u>4.2e6){sqmsg="ブラウザの保存容量が上限に近いため止めました。ここまでの要約は保存済みです。保存先の拡張（IndexedDB化）が必要です。";sqjob.stop=true;return}
       const v=sqPick(new Set(sqjob.act.keys()));
       if(!v){sqmsg="対象の動画はすべて要約済みです。";return}
@@ -1253,7 +1260,7 @@ async function sqRun(){
       catch(e){sqjob.act.delete(v.id);
         if(e.name==="AbortError"||sqjob.stop)return;
         if(e.st===429){if(SQ.used[qday()]>0)SQ.used[qday()]--;SQ.pause=qNext(e.retry);sqSave();
-          if(++q429>5){sqmsg=`429が続いたため止めました。${qwhen(SQ.pause)}以降に「今日の分を進める」で続きから再開できます。`;sqjob.stop=true;return}
+          if(++q429>8){sqmsg=`429が続いたため止めました。${qwhen(SQ.pause)}以降に「進め始める」で続きから再開できます。`;sqjob.stop=true;return}
           continue}
         const f=SQ.fail[v.id]||{n:0};f.n++;f.st=e.st||0;f.at=Date.now();SQ.fail[v.id]=f;sqSave();
         logAdd({id:v.id,ok:0,ms:Date.now()-t0,model,st:e.st||0,msg:reason(e),n:1,at:Date.now(),src:"sumq",lv:SQ.lv});
